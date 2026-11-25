@@ -20,6 +20,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
     [DllImport("user32.dll")] public static extern bool InvalidateRect(IntPtr h, IntPtr r, bool erase);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern int GetWindowRgn(IntPtr h, IntPtr rgn);
     [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
     [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
     [DllImport("gdi32.dll")] public static extern int CombineRgn(IntPtr dst, IntPtr a, IntPtr b, int mode);
@@ -53,5 +54,12 @@ static class Native
     {
         IntPtr c = IntPtr.Zero;
         while ((c = FindWindowEx(parent, c, cls, null)) != IntPtr.Zero) yield return c;
+    }
+
+    public static List<IntPtr> Direct(IntPtr parent)
+    {
+        var l = new List<IntPtr>(); IntPtr c = IntPtr.Zero;
+        while ((c = FindWindowEx(parent, c, null, null)) != IntPtr.Zero) l.Add(c);
+        return l;
     }
 }

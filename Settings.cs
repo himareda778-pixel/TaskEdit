@@ -4,7 +4,7 @@ namespace TaskEdit;
 public class Look
 {
     public int Width = 0;            // 0 = auto (fit content)
-    public int Height = 40;
+    public int Height = 32;
     public int IconGap = 6;          // gap between element groups
     public int Radius = 14;
     public int EdgeMargin = 4;       // distance from screen edge
@@ -17,11 +17,13 @@ public class Look
     public string Order = "start,search,tasks";
     public string Align = "Center";  // Start | Center | End
     public bool SmallIcons = false;
-    public bool ClockPill = true;
+    public bool ShowClock = false;    // clock is off by default (user asked to remove it)
+    public string TrayPlace = "Right"; // Right = tray icons in their own pill at the right | Center
 }
 
 public class AppConfig
 {
+    public int Ver = 2;
     public bool Enabled = true;
     public bool AutoStart = true;
     public bool RestartExplorerOnExit = true;
@@ -33,7 +35,7 @@ public class AppConfig
     static string FilePath => Path.Combine(Dir, "config.json");
     public static AppConfig Load()
     {
-        try { if (File.Exists(FilePath)) { var c = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(FilePath), new JsonSerializerOptions { IncludeFields = true }); if (c?.Profiles?.Count > 0) return c; } } catch { }
+        try { if (File.Exists(FilePath)) { var c = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(FilePath), new JsonSerializerOptions { IncludeFields = true }); if (c?.Profiles?.Count > 0) { if (c.Ver < 2) { c.Ver = 2; c.Profiles = new() { ["Wasat"] = new Look() }; c.Active = "Wasat"; } return c; } } } catch { }
         return new AppConfig();
     }
     public void Save()

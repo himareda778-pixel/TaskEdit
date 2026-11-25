@@ -139,7 +139,6 @@ public class MainForm : Form
         colorBtn.Click += (s, e) => { using var d = new ColorDialog { Color = ColorTranslator.FromHtml(L.Color) }; if (d.ShowDialog() == DialogResult.OK) { L.Color = ColorTranslator.ToHtml(d.Color); colorBtn.BackColor = d.Color; Changed(); } };
         refreshers.Add(() => colorBtn.BackColor = ColorTranslator.FromHtml(L.Color));
         Row("لون الخلفية", colorBtn);
-        Check("خلفية منفصلة لساعة/تاريخ (أقصى اليمين)", () => L.ClockPill, v => L.ClockPill = v);
 
         Section("القص (Clipping) من الحواف");
         Slider("قص من اليسار", 0, 200, () => L.ClipLeft, v => L.ClipLeft = v, " px");
@@ -150,7 +149,9 @@ public class MainForm : Form
         Section("العناصر");
         Check("إظهار زر Windows", () => L.ShowStart, v => L.ShowStart = v);
         Check("إظهار زر البحث", () => L.ShowSearch, v => L.ShowSearch = v);
-        Check("إظهار أيقونات النظام (صوت/نت/بطارية...)", () => L.ShowTray, v => L.ShowTray = v);
+        Check("إظهار أيقونات النظام (رسائل/صوت/نت/لغة...)", () => L.ShowTray, v => L.ShowTray = v);
+        Check("إظهار الساعة والتاريخ", () => L.ShowClock, v => L.ShowClock = v);
+        Combo("مكان أيقونات النظام", new[] { "يمين (في شريط منفصل)", "وسط (مع باقي الأيقونات)" }, new[] { "Right", "Center" }, () => L.TrayPlace, v => L.TrayPlace = v);
         Combo("المحاذاة داخل الشريط", new[] { "وسط", "بداية", "نهاية" }, new[] { "Center", "Start", "End" }, () => L.Align, v => L.Align = v);
         Combo("ترتيب العناصر", new[] { "Start ، بحث ، برامج", "بحث ، Start ، برامج", "برامج ، Start ، بحث", "برامج ، بحث ، Start", "Start ، برامج ، بحث", "بحث ، برامج ، Start" },
             new[] { "start,search,tasks", "search,start,tasks", "tasks,start,search", "tasks,search,start", "start,tasks,search", "search,tasks,start" }, () => L.Order, v => L.Order = v);
@@ -160,6 +161,9 @@ public class MainForm : Form
         body.Controls.Add(small);
 
         Section("النظام");
+        var diag = new Button { Text = "نسخ تقرير تشخيصي (للمساعدة في الإصلاح)", AutoSize = true, FlatStyle = FlatStyle.Flat };
+        diag.Click += (s, e) => { var t = engine.Diagnose(); try { Clipboard.SetText(t); } catch { } MessageBox.Show("تم نسخ التقرير وحفظه في AppData\\TaskEdit\\diagnostics.txt", "Task Edit"); };
+        body.Controls.Add(diag);
         var en = new CheckBox { AutoSize = true, Text = "تفعيل الشريط المخصص", Checked = cfg.Enabled };
         en.CheckedChanged += (s, e) => { cfg.Enabled = en.Checked; cfg.Save(); engine.Tick(); };
         body.Controls.Add(en);
@@ -234,7 +238,12 @@ public class MainForm : Form
             using var ib = new SolidBrush(i == 0 ? Color.FromArgb(0, 164, 239) : i == n - 1 ? Color.FromArgb(200, 210, 220) : Color.FromArgb(240, 180 - i * 15, 60 + i * 25));
             g.FillEllipse(ib, ix, y + (Hp - ic) / 2, ic, ic); ix += ic + gap;
         }
-        if (l.ClockPill) { using var p2 = Round(new RectangleF(r.Width - 70, y, 62, Hp), rad); g.FillPath(br, p2); g.DrawString("12:00", Font, Brushes.White, r.Width - 62, y + Hp / 2 - 9); }
+        if (l.ShowTray && l.TrayPlace != "Center")
+        {
+            int rw = (int)(110 * sc * 1.4) + 24; using var p2 = Round(new RectangleF(r.Width - rw - 8, y, rw, Hp), rad); g.FillPath(br, p2);
+            using var wb = new SolidBrush(Color.FromArgb(220, 230, 240)); int d = Math.Max(6, Hp - 14);
+            for (int i = 0; i < 3; i++) g.FillEllipse(wb, r.Width - rw - 8 + 12 + i * (d + 5), y + (Hp - d) / 2, d, d);
+        }
     }
     static GraphicsPath Round(RectangleF b, float r)
     {
