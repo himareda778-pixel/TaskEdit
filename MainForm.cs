@@ -1,0 +1,246 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+namespace WasatBar;
+
+public class MainForm : Form
+{
+    readonly AppConfig cfg;
+    readonly Engine engine;
+    readonly NotifyIcon ni = new();
+    readonly Panel preview = new() { Height = 120, Dock = DockStyle.Top };
+    readonly Label status = new() { Dock = DockStyle.Bottom, Height = 26, ForeColor = Color.FromArgb(45, 212, 191), TextAlign = ContentAlignment.MiddleCenter };
+    readonly ComboBox profileBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160 };
+    readonly FlowLayoutPanel body = new() { Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
+    bool allowShow, loading;
+    const int HOTKEY = 1;
+    readonly List<Action> refreshers = new();
+    readonly System.Windows.Forms.Timer saveTimer = new() { Interval = 400 };
+
+    Look L => cfg.Cur;
+
+    public MainForm(AppConfig c, bool showAtStart)
+    {
+        cfg = c;
+        Text = "WasatBar — وسط";
+        Icon = new Icon(typeof(MainForm).Assembly.GetManifestResourceStream("WasatBar.wasat.ico") ?? Stream.Null, 32, 32);
+        Width = 560; Height = 760; StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.FromArgb(24, 27, 34); ForeColor = Color.FromArgb(230, 234, 240);
+        Font = new Font("Segoe UI", 10f);
+        RightToLeft = RightToLeft.Yes; RightToLeftLayout = true;
+        allowShow = showAtStart;
+
+        engine = new Engine(cfg);
+        engine.StatusChanged += () => status.Text = "الحالة: " + engine.Status;
+
+        preview.Paint += PaintPreview;
+        Controls.Add(body); Controls.Add(preview); Controls.Add(status);
+        BuildUi();
+        saveTimer.Tick += (s, e) => { saveTimer.Stop(); cfg.Save(); };
+
+        ni.Icon = Icon; ni.Text = "WasatBar"; ni.Visible = true;
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("الإعدادات", null, (s, e) => ShowSettings());
+        var en = new ToolStripMenuItem("تفعيل الشريط المخصص") { Checked = cfg.Enabled, CheckOnClick = true };
+        en.CheckedChanged += (s, e) => { cfg.Enabled = en.Checked; cfg.Save(); engine.Tick(); };
+        menu.Items.Add(en);
+        menu.Items.Add("استعادة شريط المهام الأصلي (آمن)", null, (s, e) => { cfg.Enabled = false; en.Checked = false; cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); });
+        menu.Items.Add("خروج واستعادة الشريط", null, (s, e) => Quit());
+        ni.ContextMenuStrip = menu;
+        ni.DoubleClick += (s, e) => ShowSettings();
+        FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
+    }
+
+    protected override void SetVisibleCore(bool value) => base.SetVisibleCore(allowShow && value);
+    void ShowSettings() { allowShow = true; Show(); WindowState = FormWindowState.Normal; Activate(); }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        // Ctrl+Alt+Shift+R: panic restore
+        Native.RegisterHotKey(Handle, HOTKEY, 0x1 | 0x2 | 0x4, (uint)Keys.R);
+    }
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x312 && m.WParam.ToInt32() == HOTKEY) { cfg.Enabled = false; cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); }
+        base.WndProc(ref m);
+    }
+
+    void Quit()
+    {
+        ni.Visible = false;
+        cfg.Save();
+        engine.Dispose();
+        if (cfg.RestartExplorerOnExit) Engine.HardRestore();
+        Native.UnregisterHotKey(Handle, HOTKEY);
+        Application.Exit();
+    }
+
+    void Changed() { if (loading) return; preview.Invalidate(); engine.Tick(); saveTimer.Stop(); saveTimer.Start(); }
+
+    void Row(string label, Control c)
+    {
+        var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
+        p.Controls.Add(new Label { Text = label, Width = 170, AutoSize = false, Height = 30, TextAlign = ContentAlignment.MiddleRight });
+        p.Controls.Add(c); body.Controls.Add(p);
+    }
+    void Section(string t) => body.Controls.Add(new Label { Text = t, AutoSize = true, Font = new Font("Segoe UI", 11f, FontStyle.Bold), ForeColor = Color.FromArgb(45, 212, 191), Margin = new Padding(0, 12, 0, 4) });
+
+    void Slider(string label, int min, int max, Func<int> get, Action<int> set, string suffix = "")
+    {
+        var tb = new TrackBar { Minimum = min, Maximum = max, Width = 240, TickStyle = TickStyle.None, RightToLeft = RightToLeft.No };
+        var val = new Label { Width = 60, TextAlign = ContentAlignment.MiddleCenter, Height = 30 };
+        tb.ValueChanged += (s, e) => { val.Text = tb.Value + suffix; set(tb.Value); Changed(); };
+        refreshers.Add(() => { tb.Value = Math.Clamp(get(), min, max); val.Text = tb.Value + suffix; });
+        var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
+        p.Controls.Add(tb); p.Controls.Add(val);
+        Row(label, p);
+    }
+    void Check(string label, Func<bool> get, Action<bool> set)
+    {
+        var cb = new CheckBox { AutoSize = true, Text = label, Margin = new Padding(0, 2, 0, 2) };
+        cb.CheckedChanged += (s, e) => { set(cb.Checked); Changed(); };
+        refreshers.Add(() => cb.Checked = get());
+        body.Controls.Add(cb);
+    }
+    void Combo(string label, string[] items, string[] values, Func<string> get, Action<string> set)
+    {
+        var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
+        cb.Items.AddRange(items);
+        cb.SelectedIndexChanged += (s, e) => { if (cb.SelectedIndex >= 0) { set(values[cb.SelectedIndex]); Changed(); } };
+        refreshers.Add(() => cb.SelectedIndex = Math.Max(0, Array.IndexOf(values, get())));
+        Row(label, cb);
+    }
+
+    void BuildUi()
+    {
+        // profiles
+        Section("التصميمات (Profiles)");
+        var pr = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
+        pr.Controls.Add(profileBox);
+        Button B(string t, EventHandler h) { var b = new Button { Text = t, AutoSize = true, FlatStyle = FlatStyle.Flat }; b.Click += h; return b; }
+        pr.Controls.Add(B("حفظ باسم", (s, e) => SaveAs()));
+        pr.Controls.Add(B("حذف", (s, e) => DeleteProfile()));
+        pr.Controls.Add(B("الإعدادات الافتراضية", (s, e) => { cfg.Profiles[cfg.Active] = new Look(); Reload(); Changed(); }));
+        body.Controls.Add(pr);
+        profileBox.SelectedIndexChanged += (s, e) => { if (loading || profileBox.SelectedItem == null) return; cfg.Active = (string)profileBox.SelectedItem; Reload(); Changed(); };
+
+        Section("الشكل والأبعاد");
+        Slider("عرض الشريط (0 = تلقائي)", 0, 1800, () => L.Width, v => L.Width = v, " px");
+        Slider("ارتفاع الشريط", 24, 80, () => L.Height, v => L.Height = v, " px");
+        Slider("المسافة بين المجموعات", 0, 40, () => L.IconGap, v => L.IconGap = v, " px");
+        Slider("هامش داخلي", 0, 40, () => L.Padding, v => L.Padding = v, " px");
+        Slider("استدارة الحواف", 0, 40, () => L.Radius, v => L.Radius = v, " px");
+        Slider("البعد عن حافة الشاشة", 0, 40, () => L.EdgeMargin, v => L.EdgeMargin = v, " px");
+
+        Section("اللون والشفافية");
+        Slider("مستوى الشفافية (100 = معتم)", 0, 100, () => L.Opacity, v => L.Opacity = v, "%");
+        Combo("التأثير", new[] { "لون ثابت", "Blur (ضبابي)", "Acrylic" }, new[] { "Solid", "Blur", "Acrylic" }, () => L.Effect, v => L.Effect = v);
+        var colorBtn = new Button { Text = "اختيار اللون", Width = 140, FlatStyle = FlatStyle.Flat };
+        colorBtn.Click += (s, e) => { using var d = new ColorDialog { Color = ColorTranslator.FromHtml(L.Color) }; if (d.ShowDialog() == DialogResult.OK) { L.Color = ColorTranslator.ToHtml(d.Color); colorBtn.BackColor = d.Color; Changed(); } };
+        refreshers.Add(() => colorBtn.BackColor = ColorTranslator.FromHtml(L.Color));
+        Row("لون الخلفية", colorBtn);
+        Check("خلفية منفصلة لساعة/تاريخ (أقصى اليمين)", () => L.ClockPill, v => L.ClockPill = v);
+
+        Section("القص (Clipping) من الحواف");
+        Slider("قص من اليسار", 0, 200, () => L.ClipLeft, v => L.ClipLeft = v, " px");
+        Slider("قص من اليمين", 0, 200, () => L.ClipRight, v => L.ClipRight = v, " px");
+        Slider("قص من الأعلى", 0, 20, () => L.ClipTop, v => L.ClipTop = v, " px");
+        Slider("قص من الأسفل", 0, 20, () => L.ClipBottom, v => L.ClipBottom = v, " px");
+
+        Section("العناصر");
+        Check("إظهار زر Windows", () => L.ShowStart, v => L.ShowStart = v);
+        Check("إظهار زر البحث", () => L.ShowSearch, v => L.ShowSearch = v);
+        Check("إظهار أيقونات النظام (صوت/نت/بطارية...)", () => L.ShowTray, v => L.ShowTray = v);
+        Combo("المحاذاة داخل الشريط", new[] { "وسط", "بداية", "نهاية" }, new[] { "Center", "Start", "End" }, () => L.Align, v => L.Align = v);
+        Combo("ترتيب العناصر", new[] { "Start ، بحث ، برامج", "بحث ، Start ، برامج", "برامج ، Start ، بحث", "برامج ، بحث ، Start", "Start ، برامج ، بحث", "بحث ، برامج ، Start" },
+            new[] { "start,search,tasks", "search,start,tasks", "tasks,start,search", "tasks,search,start", "start,tasks,search", "search,tasks,start" }, () => L.Order, v => L.Order = v);
+        var small = new CheckBox { AutoSize = true, Text = "أيقونات صغيرة (يحتاج إعادة تشغيل Explorer)" };
+        small.Checked = Engine.GetSmallIcons();
+        small.CheckedChanged += (s, e) => { if (loading) return; Engine.SetSmallIcons(small.Checked); if (MessageBox.Show("لتطبيق حجم الأيقونات سيُعاد تشغيل Explorer الآن. متابعة؟", "WasatBar", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == DialogResult.Yes) Engine.HardRestore(); };
+        body.Controls.Add(small);
+
+        Section("النظام");
+        var en = new CheckBox { AutoSize = true, Text = "تفعيل الشريط المخصص", Checked = cfg.Enabled };
+        en.CheckedChanged += (s, e) => { cfg.Enabled = en.Checked; cfg.Save(); engine.Tick(); };
+        body.Controls.Add(en);
+        var au = new CheckBox { AutoSize = true, Text = "التشغيل مع بدء ويندوز", Checked = cfg.AutoStart };
+        au.CheckedChanged += (s, e) => { cfg.AutoStart = au.Checked; Engine.SetAutoStart(au.Checked); cfg.Save(); };
+        body.Controls.Add(au);
+        var rx = new CheckBox { AutoSize = true, Text = "عند الإغلاق: أعد تشغيل Explorer لضمان رجوع الشريط الأصلي", Checked = cfg.RestartExplorerOnExit };
+        rx.CheckedChanged += (s, e) => { cfg.RestartExplorerOnExit = rx.Checked; cfg.Save(); };
+        body.Controls.Add(rx);
+        var rest = new Button { Text = "استعادة شريط المهام الأصلي الآن", AutoSize = true, FlatStyle = FlatStyle.Flat, Margin = new Padding(0, 8, 0, 0) };
+        rest.Click += (s, e) => { cfg.Enabled = false; en.Checked = false; cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); };
+        body.Controls.Add(rest);
+        body.Controls.Add(new Label { AutoSize = true, ForeColor = Color.Gray, Text = "اختصار الطوارئ: Ctrl+Alt+Shift+R يستعيد الشريط الأصلي في أي لحظة.", MaximumSize = new Size(480, 0) });
+
+        Reload();
+    }
+
+    void Reload()
+    {
+        loading = true;
+        profileBox.Items.Clear();
+        foreach (var k in cfg.Profiles.Keys) profileBox.Items.Add(k);
+        profileBox.SelectedItem = cfg.Active;
+        foreach (var r in refreshers) r();
+        loading = false;
+        preview.Invalidate();
+    }
+
+    void SaveAs()
+    {
+        string name = Prompt("اسم التصميم الجديد:");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var json = System.Text.Json.JsonSerializer.Serialize(L, new System.Text.Json.JsonSerializerOptions { IncludeFields = true });
+        cfg.Profiles[name] = System.Text.Json.JsonSerializer.Deserialize<Look>(json, new System.Text.Json.JsonSerializerOptions { IncludeFields = true });
+        cfg.Active = name; cfg.Save(); Reload();
+    }
+    void DeleteProfile()
+    {
+        if (cfg.Profiles.Count <= 1) { MessageBox.Show("لازم يفضل تصميم واحد على الأقل."); return; }
+        cfg.Profiles.Remove(cfg.Active); cfg.Active = cfg.Profiles.Keys.First(); cfg.Save(); Reload(); Changed();
+    }
+    static string Prompt(string text)
+    {
+        using var f = new Form { Width = 340, Height = 150, Text = "WasatBar", StartPosition = FormStartPosition.CenterParent, RightToLeft = RightToLeft.Yes };
+        var tb = new TextBox { Left = 12, Top = 38, Width = 300 };
+        var ok = new Button { Text = "حفظ", Left = 12, Top = 72, DialogResult = DialogResult.OK };
+        f.Controls.Add(new Label { Text = text, Left = 12, Top = 12, AutoSize = true }); f.Controls.Add(tb); f.Controls.Add(ok); f.AcceptButton = ok;
+        return f.ShowDialog() == DialogResult.OK ? tb.Text.Trim() : null;
+    }
+
+    // Live preview: scaled drawing of the pill with its parts
+    void PaintPreview(object s, PaintEventArgs e)
+    {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
+        var r = preview.ClientRectangle;
+        using (var bg = new LinearGradientBrush(r, Color.FromArgb(60, 90, 140), Color.FromArgb(150, 80, 120), 20f)) g.FillRectangle(bg, r);
+        double sc = r.Width / 1280.0;
+        var l = L;
+        int Wp = (int)((l.Width > 0 ? l.Width : 520) * sc), Hp = (int)(Math.Max(l.Height, 24) * sc * 1.4);
+        int x = (r.Width - Wp) / 2, y = r.Height - Hp - (int)(l.EdgeMargin * sc * 1.4) - 8;
+        var c = ColorTranslator.FromHtml(l.Color);
+        using var br = new SolidBrush(Color.FromArgb(Math.Clamp(l.Opacity * 255 / 100, 20, 255), c));
+        float rad = Math.Max(1, l.Radius * (float)sc * 1.4f);
+        using var path = Round(new RectangleF(x, y, Wp, Hp), rad);
+        g.FillPath(br, path);
+        int n = 6, ic = Math.Max(6, Hp - 12); int gap = Math.Max(2, (int)(l.IconGap * sc * 1.4));
+        int total = n * ic + (n - 1) * gap; int ix = x + (Wp - total) / 2;
+        for (int i = 0; i < n; i++)
+        {
+            bool on = i > 0 || l.ShowStart;
+            if ((i == 1 && !l.ShowSearch) || (i == 0 && !l.ShowStart) || (i == n - 1 && !l.ShowTray)) { ix += ic + gap; continue; }
+            using var ib = new SolidBrush(i == 0 ? Color.FromArgb(0, 164, 239) : i == n - 1 ? Color.FromArgb(200, 210, 220) : Color.FromArgb(240, 180 - i * 15, 60 + i * 25));
+            g.FillEllipse(ib, ix, y + (Hp - ic) / 2, ic, ic); ix += ic + gap;
+        }
+        if (l.ClockPill) { using var p2 = Round(new RectangleF(r.Width - 70, y, 62, Hp), rad); g.FillPath(br, p2); g.DrawString("12:00", Font, Brushes.White, r.Width - 62, y + Hp / 2 - 9); }
+    }
+    static GraphicsPath Round(RectangleF b, float r)
+    {
+        var p = new GraphicsPath(); float d = Math.Min(r * 2, Math.Min(b.Width, b.Height));
+        if (d < 1) { p.AddRectangle(b); return p; }
+        p.AddArc(b.X, b.Y, d, d, 180, 90); p.AddArc(b.Right - d, b.Y, d, d, 270, 90);
+        p.AddArc(b.Right - d, b.Bottom - d, d, d, 0, 90); p.AddArc(b.X, b.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
+    }
+}
