@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
-namespace WasatBar;
+namespace TaskEdit;
 
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; public int W => Right - Left; public int H => Bottom - Top; }
 

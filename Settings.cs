@@ -1,5 +1,5 @@
 using System.Text.Json;
-namespace WasatBar;
+namespace TaskEdit;
 
 public class Look
 {
@@ -29,7 +29,7 @@ public class AppConfig
     public Dictionary<string, Look> Profiles = new() { ["Wasat"] = new Look() };
     [System.Text.Json.Serialization.JsonIgnore] public Look Cur => Profiles.TryGetValue(Active, out var l) ? l : (Profiles[Active] = new Look());
 
-    static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WasatBar");
+    static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TaskEdit");
     static string FilePath => Path.Combine(Dir, "config.json");
     public static AppConfig Load()
     {

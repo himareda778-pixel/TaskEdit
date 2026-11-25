@@ -1,6 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-namespace WasatBar;
+namespace TaskEdit;
 
 public class MainForm : Form
 {
@@ -21,8 +21,8 @@ public class MainForm : Form
     public MainForm(AppConfig c, bool showAtStart)
     {
         cfg = c;
-        Text = "WasatBar — وسط";
-        Icon = new Icon(typeof(MainForm).Assembly.GetManifestResourceStream("WasatBar.wasat.ico") ?? Stream.Null, 32, 32);
+        Text = "Task Edit — تاسك إيديت";
+        Icon = new Icon(typeof(MainForm).Assembly.GetManifestResourceStream("TaskEdit.taskedit.ico") ?? Stream.Null, 32, 32);
         Width = 560; Height = 760; StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(24, 27, 34); ForeColor = Color.FromArgb(230, 234, 240);
         Font = new Font("Segoe UI", 10f);
@@ -37,7 +37,7 @@ public class MainForm : Form
         BuildUi();
         saveTimer.Tick += (s, e) => { saveTimer.Stop(); cfg.Save(); };
 
-        ni.Icon = Icon; ni.Text = "WasatBar"; ni.Visible = true;
+        ni.Icon = Icon; ni.Text = "Task Edit"; ni.Visible = true;
         var menu = new ContextMenuStrip();
         menu.Items.Add("الإعدادات", null, (s, e) => ShowSettings());
         var en = new ToolStripMenuItem("تفعيل الشريط المخصص") { Checked = cfg.Enabled, CheckOnClick = true };
@@ -156,7 +156,7 @@ public class MainForm : Form
             new[] { "start,search,tasks", "search,start,tasks", "tasks,start,search", "tasks,search,start", "start,tasks,search", "search,tasks,start" }, () => L.Order, v => L.Order = v);
         var small = new CheckBox { AutoSize = true, Text = "أيقونات صغيرة (يحتاج إعادة تشغيل Explorer)" };
         small.Checked = Engine.GetSmallIcons();
-        small.CheckedChanged += (s, e) => { if (loading) return; Engine.SetSmallIcons(small.Checked); if (MessageBox.Show("لتطبيق حجم الأيقونات سيُعاد تشغيل Explorer الآن. متابعة؟", "WasatBar", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == DialogResult.Yes) Engine.HardRestore(); };
+        small.CheckedChanged += (s, e) => { if (loading) return; Engine.SetSmallIcons(small.Checked); if (MessageBox.Show("لتطبيق حجم الأيقونات سيُعاد تشغيل Explorer الآن. متابعة؟", "Task Edit", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == DialogResult.Yes) Engine.HardRestore(); };
         body.Controls.Add(small);
 
         Section("النظام");
@@ -203,7 +203,7 @@ public class MainForm : Form
     }
     static string Prompt(string text)
     {
-        using var f = new Form { Width = 340, Height = 150, Text = "WasatBar", StartPosition = FormStartPosition.CenterParent, RightToLeft = RightToLeft.Yes };
+        using var f = new Form { Width = 340, Height = 150, Text = "Task Edit", StartPosition = FormStartPosition.CenterParent, RightToLeft = RightToLeft.Yes };
         var tb = new TextBox { Left = 12, Top = 38, Width = 300 };
         var ok = new Button { Text = "حفظ", Left = 12, Top = 72, DialogResult = DialogResult.OK };
         f.Controls.Add(new Label { Text = text, Left = 12, Top = 12, AutoSize = true }); f.Controls.Add(tb); f.Controls.Add(ok); f.AcceptButton = ok;

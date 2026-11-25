@@ -1,4 +1,4 @@
-using WasatBar;
+using TaskEdit;
 int fails=0; void Ok(bool c,string n){ if(!c){fails++;} Console.WriteLine((c?"PASS ":"FAIL ")+n); }
 var inp=new LayoutInput(1280,40,48,200,300,120,70,5,false);
 var l=new Look(); var r=LayoutCalc.Compute(inp,l);

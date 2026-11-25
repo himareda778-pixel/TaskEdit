@@ -7,10 +7,10 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AssemblyName>WasatBar</AssemblyName>
-    <RootNamespace>WasatBar</RootNamespace>
+    <AssemblyName>TaskEdit</AssemblyName>
+    <RootNamespace>TaskEdit</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <ApplicationIcon>wasat.ico</ApplicationIcon>
+    <ApplicationIcon>taskedit.ico</ApplicationIcon>
     <Version>1.0.0</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -20,5 +20,5 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
-  <ItemGroup><Compile Remove="tests/**" /><EmbeddedResource Include="wasat.ico" LogicalName="WasatBar.wasat.ico" /></ItemGroup>
+  <ItemGroup><Compile Remove="tests/**" /><EmbeddedResource Include="taskedit.ico" LogicalName="TaskEdit.taskedit.ico" /></ItemGroup>
 </Project>

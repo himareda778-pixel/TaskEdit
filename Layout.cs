@@ -1,4 +1,4 @@
-namespace WasatBar;
+namespace TaskEdit;
 
 public record LayoutInput(int ScreenW, int BarH, int StartW, int SearchW, int TasksW, int TrayW, int ClockW, int ShowDeskW, bool TopEdge);
 public record Slot(int X, int W);

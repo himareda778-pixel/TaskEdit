@@ -1,7 +1,7 @@
 using System.Windows.Automation;
 using Microsoft.Win32;
 using System.Diagnostics;
-namespace WasatBar;
+namespace TaskEdit;
 
 public class Engine : IDisposable
 {
@@ -197,7 +197,7 @@ public class Engine : IDisposable
     {
         using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true);
         if (k == null) return;
-        if (on) k.SetValue("WasatBar", "\"" + Environment.ProcessPath + "\" --background"); else k.DeleteValue("WasatBar", false);
+        if (on) k.SetValue("TaskEdit", "\"" + Environment.ProcessPath + "\" --background"); else k.DeleteValue("TaskEdit", false);
     }
 
     public void Dispose() { timer.Stop(); SoftRestore(); }

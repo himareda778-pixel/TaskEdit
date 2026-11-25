@@ -1,12 +1,12 @@
 using System.Runtime.InteropServices;
-namespace WasatBar;
+namespace TaskEdit;
 
 static class Program
 {
     [STAThread]
     static void Main(string[] args)
     {
-        using var mutex = new Mutex(true, "Global\\WasatBar.Single", out bool first);
+        using var mutex = new Mutex(true, "Global\\TaskEdit.Single", out bool first);
         if (!first) return;
         if (args.Contains("--restore")) { Engine.HardRestore(); return; }
         ApplicationConfiguration.Initialize();
