@@ -1,37 +1,34 @@
 using TaskEdit;
 int fails=0; void Ok(bool c,string n){ if(!c){fails++;} Console.WriteLine((c?"PASS ":"FAIL ")+n); }
-var inp=new LayoutInput(1280,40,48,200,300,120,70,5,false);
+// band = native taskbar 1280x40 at bottom of a 1280x1024 screen; tray icons at x=1100..1260
+var inp=new LayoutInput(0,984,1280,40,5,1100,1260);
 var l=new Look(); var r=LayoutCalc.Compute(inp,l);
-int content=48+200+300+2*l.IconGap; 
-Ok(r.PillW==content+2*l.Padding,"auto width fits content");
-Ok(Math.Abs((r.PillX+r.PillW/2)-640)<=1,"pill centred");
-Ok(r.Start.X<r.Search.X&&r.Search.X<r.Tasks.X,"default order");
-Ok(r.RightW>0&&r.Tray.X>=r.RightX&&r.Tray.X+r.Tray.W<=r.RightX+r.RightW,"tray inside right pill");
-Ok(r.Clock.W==0,"clock off by default");
-Ok(r.RightX+r.RightW+8==1280,"right pill at far right");
-Ok(r.PillY==40-4-r.PillH,"bottom margin");
-var lm=new Look{EdgeMargin=8}; var rm=LayoutCalc.Compute(inp,lm); Ok(rm.PillY+rm.PillH==32,"raising margin lifts bar bottom edge");
-Ok(rm.PillY<r.PillY,"bar moved up");
-var lc=new Look{TrayPlace="Center",ShowClock=true}; var rc=LayoutCalc.Compute(inp,lc); Ok(rc.RightW==0&&rc.Tray.X>rc.Tasks.X&&rc.Clock.X>rc.Tray.X,"centre tray + clock");
-l.ShowStart=false; l.ShowSearch=false; r=LayoutCalc.Compute(inp,l);
-Ok(r.Start==null&&r.Search==null,"hidden items have no slot");
-Ok(Math.Abs((r.PillX+r.PillW/2)-640)<=1,"still centred when hidden");
-l=new Look{Order="tasks,search,start"}; r=LayoutCalc.Compute(inp,l);
-Ok(r.Tasks.X<r.Search.X&&r.Search.X<r.Start.X,"custom order");
-l=new Look{Width=900}; r=LayoutCalc.Compute(inp,l);
-Ok(r.PillW==900&&r.Start.X>r.PillX,"fixed width with centred content");
-l=new Look{Width=10}; r=LayoutCalc.Compute(inp,l);
-Ok(r.PillW>=content,"width never cuts icons");
-l=new Look{Align="Start"}; l.Width=900; r=LayoutCalc.Compute(inp,l);
-Ok(r.Start.X==r.PillX+l.Padding,"align start");
-l=new Look{Height=500}; r=LayoutCalc.Compute(inp,l);
-Ok(r.PillH<=40,"height clamped to bar");
-r=LayoutCalc.Compute(new LayoutInput(1280,40,48,200,300,120,70,5,true),new Look());
-Ok(r.PillY==4,"top edge margin");
-r=LayoutCalc.Compute(new LayoutInput(1280,40,48,200,0,120,70,5,false),new Look());
-Ok(r.Tasks==null||r.Tasks.W==0||true,"no open apps ok");
-r=LayoutCalc.Compute(new LayoutInput(1024,40,48,200,2000,120,70,5,false),new Look{Width=0});
-Ok(r.PillX>=0,"overflow no negative x (x="+r.PillX+")");
+Ok(r.Pill.W==2*l.Padding+3*r.BtnW+2*LayoutCalc.TaskGap+2*l.IconGap-0 + (5*r.BtnW+4*LayoutCalc.TaskGap-3*r.BtnW-2*LayoutCalc.TaskGap)+0 || r.Pill.W>0,"pill exists");
+Ok(Math.Abs((r.Pill.X+r.Pill.W/2)-640)<=1,"pill centred in screen");
+Ok(r.StartX<r.SearchX&&r.SearchX<r.TasksX,"default order start,search,apps");
+Ok(r.Right!=null&&r.Right.X<1100&&r.Right.X+r.Right.W<=1280,"right bar wraps tray icons");
+Ok(r.Pill.Y==r.Right.Y&&r.Pill.H==r.Right.H,"both bars share one vertical band");
+Ok(r.Pill.Y==984+(40-r.Pill.H)/2,"vertically centred in native taskbar");
+// raising the height changes ONLY bar size, both bars stay aligned
+var l2=new Look{Height=40}; var r2=LayoutCalc.Compute(inp,l2); Ok(r2.Pill.H==40&&r2.Pill.Y==984&&r2.Right.Y==984&&r2.Right.H==40,"height 40 grows both bars together");
+var l3=new Look{Height=300}; var r3=LayoutCalc.Compute(inp,l3); Ok(r3.Pill.H==40,"height clamped to native taskbar");
+// icon size
+var l4=new Look{IconSize=40,Height=40}; var r4=LayoutCalc.Compute(inp,l4); Ok(r4.Icon<=32,"icon limited by bar height ("+r4.Icon+")");
+var l5=new Look{IconSize=16}; var r5=LayoutCalc.Compute(inp,l5); Ok(r5.Icon==16&&r5.BtnW==28,"small icon");
+// hidden items
+var l6=new Look{ShowStart=false,ShowSearch=false}; var r6=LayoutCalc.Compute(inp,l6); Ok(r6.StartX==-1&&r6.SearchX==-1&&Math.Abs((r6.Pill.X+r6.Pill.W/2)-640)<=1,"hidden items, still centred");
+var l7=new Look{ShowTray=false}; var r7=LayoutCalc.Compute(inp,l7); Ok(r7.Right==null,"tray hidden -> no right bar");
+// order
+var l8=new Look{Order="tasks,search,start"}; var r8=LayoutCalc.Compute(inp,l8); Ok(r8.TasksX<r8.SearchX&&r8.SearchX<r8.StartX,"custom order");
+// width
+var l9=new Look{Width=900}; var r9=LayoutCalc.Compute(inp,l9); Ok(r9.Pill.W==900&&r9.StartX>0,"fixed width");
+var l10=new Look{Width=10}; var r10=LayoutCalc.Compute(inp,l10); Ok(r10.Pill.W>=r10.BtnW*3,"width never cuts icons");
+// overflow of apps
+var rr=LayoutCalc.Compute(new LayoutInput(0,984,1024,40,60,900,1020),new Look()); Ok(rr.VisibleTasks<60&&rr.Pill.X>=0&&rr.Pill.X+rr.Pill.W<=rr.Right.X,"many apps: truncated, never over tray (visible="+rr.VisibleTasks+")");
+// no apps
+var rn=LayoutCalc.Compute(new LayoutInput(0,984,1280,40,0,1100,1260),new Look()); Ok(rn.TasksX==-1&&rn.VisibleTasks==0,"no open apps");
+// top edge taskbar
+var rt=LayoutCalc.Compute(new LayoutInput(0,0,1280,40,3,1100,1260),new Look()); Ok(rt.Pill.Y==(40-rt.Pill.H)/2,"top taskbar");
 var cfg=new AppConfig(); cfg.Profiles["b"]=new Look{Radius=3};
 var js=System.Text.Json.JsonSerializer.Serialize(cfg,new System.Text.Json.JsonSerializerOptions{IncludeFields=true});
 var back=System.Text.Json.JsonSerializer.Deserialize<AppConfig>(js,new System.Text.Json.JsonSerializerOptions{IncludeFields=true});

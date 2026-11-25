@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Windows.Forms;
 using System.Drawing.Drawing2D;
 namespace TaskEdit;
 
@@ -43,7 +44,7 @@ public class MainForm : Form
         var en = new ToolStripMenuItem("تفعيل الشريط المخصص") { Checked = cfg.Enabled, CheckOnClick = true };
         en.CheckedChanged += (s, e) => { cfg.Enabled = en.Checked; cfg.Save(); engine.Tick(); };
         menu.Items.Add(en);
-        menu.Items.Add("استعادة شريط المهام الأصلي (آمن)", null, (s, e) => { cfg.Enabled = false; en.Checked = false; cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); });
+        menu.Items.Add("استعادة شريط المهام الأصلي (آمن)", null, (s, e) => { cfg.Enabled = false; en.Checked = false; if (cfg.ClockPolicySetByUs) { Engine.SetClockHidden(false); cfg.ClockPolicySetByUs = false; } cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); });
         menu.Items.Add("خروج واستعادة الشريط", null, (s, e) => Quit());
         ni.ContextMenuStrip = menu;
         ni.DoubleClick += (s, e) => ShowSettings();
@@ -61,7 +62,7 @@ public class MainForm : Form
     }
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == 0x312 && m.WParam.ToInt32() == HOTKEY) { cfg.Enabled = false; cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); }
+        if (m.Msg == 0x312 && m.WParam.ToInt32() == HOTKEY) { cfg.Enabled = false; if (cfg.ClockPolicySetByUs) { Engine.SetClockHidden(false); cfg.ClockPolicySetByUs = false; } cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); }
         base.WndProc(ref m);
     }
 
@@ -70,7 +71,8 @@ public class MainForm : Form
         ni.Visible = false;
         cfg.Save();
         engine.Dispose();
-        if (cfg.RestartExplorerOnExit) Engine.HardRestore();
+        if (cfg.ClockPolicySetByUs && Engine.ClockHidden()) { Engine.SetClockHidden(false); cfg.ClockPolicySetByUs = false; cfg.Save(); }
+        if (cfg.RestartExplorerOnExit || true) Engine.HardRestore();
         Native.UnregisterHotKey(Handle, HOTKEY);
         Application.Exit();
     }
@@ -126,15 +128,15 @@ public class MainForm : Form
 
         Section("الشكل والأبعاد");
         Slider("عرض الشريط (0 = تلقائي)", 0, 1800, () => L.Width, v => L.Width = v, " px");
-        Slider("ارتفاع الشريط", 24, 80, () => L.Height, v => L.Height = v, " px");
+        Slider("ارتفاع الشريط (حد أقصى = ارتفاع شريط ويندوز)", 24, 80, () => L.Height, v => L.Height = v, " px");
         Slider("المسافة بين المجموعات", 0, 40, () => L.IconGap, v => L.IconGap = v, " px");
         Slider("هامش داخلي", 0, 40, () => L.Padding, v => L.Padding = v, " px");
         Slider("استدارة الحواف", 0, 40, () => L.Radius, v => L.Radius = v, " px");
-        Slider("البعد عن حافة الشاشة", 0, 40, () => L.EdgeMargin, v => L.EdgeMargin = v, " px");
+        Slider("حجم الأيقونات", 12, 48, () => L.IconSize, v => L.IconSize = v, " px");
 
         Section("اللون والشفافية");
         Slider("مستوى الشفافية (100 = معتم)", 0, 100, () => L.Opacity, v => L.Opacity = v, "%");
-        Combo("التأثير", new[] { "لون ثابت", "Blur (ضبابي)", "Acrylic" }, new[] { "Solid", "Blur", "Acrylic" }, () => L.Effect, v => L.Effect = v);
+        Combo("التأثير", new[] { "شفاف بلون (موصى به)", "Blur (ضبابي)", "Acrylic (ضبابي ناعم)" }, new[] { "Solid", "Blur", "Acrylic" }, () => L.Effect, v => L.Effect = v);
         var colorBtn = new Button { Text = "اختيار اللون", Width = 140, FlatStyle = FlatStyle.Flat };
         colorBtn.Click += (s, e) => { using var d = new ColorDialog { Color = ColorTranslator.FromHtml(L.Color) }; if (d.ShowDialog() == DialogResult.OK) { L.Color = ColorTranslator.ToHtml(d.Color); colorBtn.BackColor = d.Color; Changed(); } };
         refreshers.Add(() => colorBtn.BackColor = ColorTranslator.FromHtml(L.Color));
@@ -150,16 +152,16 @@ public class MainForm : Form
         Check("إظهار زر Windows", () => L.ShowStart, v => L.ShowStart = v);
         Check("إظهار زر البحث", () => L.ShowSearch, v => L.ShowSearch = v);
         Check("إظهار أيقونات النظام (رسائل/صوت/نت/لغة...)", () => L.ShowTray, v => L.ShowTray = v);
-        Check("إظهار الساعة والتاريخ", () => L.ShowClock, v => L.ShowClock = v);
-        Combo("مكان أيقونات النظام", new[] { "يمين (في شريط منفصل)", "وسط (مع باقي الأيقونات)" }, new[] { "Right", "Center" }, () => L.TrayPlace, v => L.TrayPlace = v);
+        Check("إظهار التطبيقات المثبتة", () => L.ShowPinned, v => L.ShowPinned = v);
+        Check("خط صغير تحت التطبيقات المفتوحة", () => L.ShowIndicators, v => L.ShowIndicators = v);
+        var clk = new CheckBox { AutoSize = true, Text = "إظهار الساعة والتاريخ (يعيد تشغيل Explorer)" };
+        clk.Checked = L.ShowClock;
+        clk.CheckedChanged += (s, e) => { if (loading) return; L.ShowClock = clk.Checked; cfg.Save(); Engine.SetClockHidden(!clk.Checked); cfg.ClockPolicySetByUs = !clk.Checked; cfg.Save(); Engine.HardRestore(); };
+        refreshers.Add(() => { var o = loading; clk.Checked = L.ShowClock; });
+        body.Controls.Add(clk);
         Combo("المحاذاة داخل الشريط", new[] { "وسط", "بداية", "نهاية" }, new[] { "Center", "Start", "End" }, () => L.Align, v => L.Align = v);
         Combo("ترتيب العناصر", new[] { "Start ، بحث ، برامج", "بحث ، Start ، برامج", "برامج ، Start ، بحث", "برامج ، بحث ، Start", "Start ، برامج ، بحث", "بحث ، برامج ، Start" },
             new[] { "start,search,tasks", "search,start,tasks", "tasks,start,search", "tasks,search,start", "start,tasks,search", "search,tasks,start" }, () => L.Order, v => L.Order = v);
-        var small = new CheckBox { AutoSize = true, Text = "أيقونات صغيرة (يحتاج إعادة تشغيل Explorer)" };
-        small.Checked = Engine.GetSmallIcons();
-        small.CheckedChanged += (s, e) => { if (loading) return; Engine.SetSmallIcons(small.Checked); if (MessageBox.Show("لتطبيق حجم الأيقونات سيُعاد تشغيل Explorer الآن. متابعة؟", "Task Edit", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) == DialogResult.Yes) Engine.HardRestore(); };
-        body.Controls.Add(small);
-
         Section("النظام");
         var diag = new Button { Text = "نسخ تقرير تشخيصي (للمساعدة في الإصلاح)", AutoSize = true, FlatStyle = FlatStyle.Flat };
         diag.Click += (s, e) => { var t = engine.Diagnose(); try { Clipboard.SetText(t); } catch { } MessageBox.Show("تم نسخ التقرير وحفظه في AppData\\TaskEdit\\diagnostics.txt", "Task Edit"); };
@@ -174,7 +176,7 @@ public class MainForm : Form
         rx.CheckedChanged += (s, e) => { cfg.RestartExplorerOnExit = rx.Checked; cfg.Save(); };
         body.Controls.Add(rx);
         var rest = new Button { Text = "استعادة شريط المهام الأصلي الآن", AutoSize = true, FlatStyle = FlatStyle.Flat, Margin = new Padding(0, 8, 0, 0) };
-        rest.Click += (s, e) => { cfg.Enabled = false; en.Checked = false; cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); };
+        rest.Click += (s, e) => { cfg.Enabled = false; en.Checked = false; if (cfg.ClockPolicySetByUs) { Engine.SetClockHidden(false); cfg.ClockPolicySetByUs = false; } cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); };
         body.Controls.Add(rest);
         body.Controls.Add(new Label { AutoSize = true, ForeColor = Color.Gray, Text = "اختصار الطوارئ: Ctrl+Alt+Shift+R يستعيد الشريط الأصلي في أي لحظة.", MaximumSize = new Size(480, 0) });
 
@@ -214,7 +216,7 @@ public class MainForm : Form
         return f.ShowDialog() == DialogResult.OK ? tb.Text.Trim() : null;
     }
 
-    // Live preview: scaled drawing of the pill with its parts
+    // Live preview: scaled drawing of both bars
     void PaintPreview(object s, PaintEventArgs e)
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -222,25 +224,27 @@ public class MainForm : Form
         using (var bg = new LinearGradientBrush(r, Color.FromArgb(60, 90, 140), Color.FromArgb(150, 80, 120), 20f)) g.FillRectangle(bg, r);
         double sc = r.Width / 1280.0;
         var l = L;
-        int Wp = (int)((l.Width > 0 ? l.Width : 520) * sc), Hp = (int)(Math.Max(l.Height, 24) * sc * 1.4);
-        int x = (r.Width - Wp) / 2, y = r.Height - Hp - (int)(l.EdgeMargin * sc * 1.4) - 8;
+        int n = 1 + (l.ShowStart ? 1 : 0) + (l.ShowSearch ? 1 : 0) + 4;
+        int ic = Math.Max(8, (int)(l.IconSize * sc * 1.6)); int gap = Math.Max(2, (int)(l.IconGap * sc * 1.6));
+        int Hp = Math.Max((int)(l.Height * sc * 1.6), ic + 8);
+        int Wp = l.Width > 0 ? (int)(l.Width * sc) : n * ic + (n + 1) * gap + (int)(2 * l.Padding * sc);
+        int x = (r.Width - Wp) / 2, y = r.Height - Hp - 14;
         var c = ColorTranslator.FromHtml(l.Color);
         using var br = new SolidBrush(Color.FromArgb(Math.Clamp(l.Opacity * 255 / 100, 20, 255), c));
-        float rad = Math.Max(1, l.Radius * (float)sc * 1.4f);
+        float rad = Math.Max(1, l.Radius * (float)sc * 1.6f);
         using var path = Round(new RectangleF(x, y, Wp, Hp), rad);
         g.FillPath(br, path);
-        int n = 6, ic = Math.Max(6, Hp - 12); int gap = Math.Max(2, (int)(l.IconGap * sc * 1.4));
-        int total = n * ic + (n - 1) * gap; int ix = x + (Wp - total) / 2;
+        int ix = x + (Wp - (n * ic + (n - 1) * gap)) / 2;
         for (int i = 0; i < n; i++)
         {
-            bool on = i > 0 || l.ShowStart;
-            if ((i == 1 && !l.ShowSearch) || (i == 0 && !l.ShowStart) || (i == n - 1 && !l.ShowTray)) { ix += ic + gap; continue; }
-            using var ib = new SolidBrush(i == 0 ? Color.FromArgb(0, 164, 239) : i == n - 1 ? Color.FromArgb(200, 210, 220) : Color.FromArgb(240, 180 - i * 15, 60 + i * 25));
+            bool isStart = i == 0 && l.ShowStart;
+            if (i == 0 && !l.ShowStart) { }
+            using var ib = new SolidBrush(i == 0 ? Color.FromArgb(0, 164, 239) : Color.FromArgb(240, 200 - i * 12, 60 + i * 25));
             g.FillEllipse(ib, ix, y + (Hp - ic) / 2, ic, ic); ix += ic + gap;
         }
-        if (l.ShowTray && l.TrayPlace != "Center")
+        if (l.ShowTray)
         {
-            int rw = (int)(110 * sc * 1.4) + 24; using var p2 = Round(new RectangleF(r.Width - rw - 8, y, rw, Hp), rad); g.FillPath(br, p2);
+            int rw = (int)(110 * sc * 1.6) + 24; using var p2 = Round(new RectangleF(r.Width - rw - 8, y, rw, Hp), rad); g.FillPath(br, p2);
             using var wb = new SolidBrush(Color.FromArgb(220, 230, 240)); int d = Math.Max(6, Hp - 14);
             for (int i = 0; i < 3; i++) g.FillEllipse(wb, r.Width - rw - 8 + 12 + i * (d + 5), y + (Hp - d) / 2, d, d);
         }
