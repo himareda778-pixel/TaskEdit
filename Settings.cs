@@ -27,6 +27,7 @@ public class AppConfig
     public bool AutoStart = true;
     public bool RestartExplorerOnExit = true;
     public bool ClockPolicySetByUs = false;
+    public bool FixAutoHide = true;   // auto-hide hides the band we customise: switch it off
     public string Active = "Wasat";
     public Dictionary<string, Look> Profiles = new() { ["Wasat"] = new Look() };
     [System.Text.Json.Serialization.JsonIgnore] public Look Cur => Profiles.TryGetValue(Active, out var l) ? l : (Profiles[Active] = new Look());

@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using System.Drawing.Drawing2D;
+using System.Diagnostics;
 namespace TaskEdit;
 
 public class MainForm : Form
@@ -16,13 +17,14 @@ public class MainForm : Form
     const int HOTKEY = 1;
     readonly List<Action> refreshers = new();
     readonly System.Windows.Forms.Timer saveTimer = new() { Interval = 400 };
+    uint showMsg;
 
     Look L => cfg.Cur;
 
     public MainForm(AppConfig c, bool showAtStart)
     {
         cfg = c;
-        Text = "Task Edit — تاسك إيديت";
+        Text = "Task Edit 2.1.0 — تاسك إيديت";
         Icon = new Icon(typeof(MainForm).Assembly.GetManifestResourceStream("TaskEdit.taskedit.ico") ?? Stream.Null, 32, 32);
         Width = 560; Height = 760; StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(24, 27, 34); ForeColor = Color.FromArgb(230, 234, 240);
@@ -31,7 +33,8 @@ public class MainForm : Form
         allowShow = showAtStart;
 
         engine = new Engine(cfg);
-        engine.StatusChanged += () => status.Text = "الحالة: " + engine.Status;
+        engine.StatusChanged += () => { status.Text = "الحالة: " + engine.Status; status.ForeColor = engine.StatusError ? Color.FromArgb(240, 90, 90) : Color.FromArgb(45, 212, 191); };
+        engine.RepeatedFailure += msg => { try { ni.ShowBalloonTip(9000, "Task Edit — محتاج انتباهك", msg, ToolTipIcon.Warning); } catch { } ShowSettings(); };
 
         preview.Paint += PaintPreview;
         Controls.Add(body); Controls.Add(preview); Controls.Add(status);
@@ -59,9 +62,11 @@ public class MainForm : Form
         base.OnHandleCreated(e);
         // Ctrl+Alt+Shift+R: panic restore
         Native.RegisterHotKey(Handle, HOTKEY, 0x1 | 0x2 | 0x4, (uint)Keys.R);
+        showMsg = Native.RegisterWindowMessage("TaskEdit.ShowSettings.2");
     }
     protected override void WndProc(ref Message m)
     {
+        if (showMsg != 0 && m.Msg == showMsg) { ShowSettings(); return; }
         if (m.Msg == 0x312 && m.WParam.ToInt32() == HOTKEY) { cfg.Enabled = false; if (cfg.ClockPolicySetByUs) { Engine.SetClockHidden(false); cfg.ClockPolicySetByUs = false; } cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); }
         base.WndProc(ref m);
     }
@@ -166,6 +171,16 @@ public class MainForm : Form
         var diag = new Button { Text = "نسخ تقرير تشخيصي (للمساعدة في الإصلاح)", AutoSize = true, FlatStyle = FlatStyle.Flat };
         diag.Click += (s, e) => { var t = engine.Diagnose(); try { Clipboard.SetText(t); } catch { } MessageBox.Show("تم نسخ التقرير وحفظه في AppData\\TaskEdit\\diagnostics.txt", "Task Edit"); };
         body.Controls.Add(diag);
+        var logBtn = new Button { Text = "فتح ملف السجل (log.txt)", AutoSize = true, FlatStyle = FlatStyle.Flat };
+        logBtn.Click += (s, e) =>
+        {
+            try { Process.Start(new ProcessStartInfo("notepad.exe", "\"" + Engine.LogPath + "\"") { UseShellExecute = true }); }
+            catch { try { Process.Start(new ProcessStartInfo(Engine.LogPath) { UseShellExecute = true }); } catch { } }
+        };
+        body.Controls.Add(logBtn);
+        var bottom = new Button { Text = "شريط ويندوز على جنب الشاشة؟ انقله تحت", AutoSize = true, FlatStyle = FlatStyle.Flat };
+        bottom.Click += (s, e) => Engine.MoveTaskbarToBottom();
+        body.Controls.Add(bottom);
         var en = new CheckBox { AutoSize = true, Text = "تفعيل الشريط المخصص", Checked = cfg.Enabled };
         en.CheckedChanged += (s, e) => { cfg.Enabled = en.Checked; cfg.Save(); engine.Tick(); };
         body.Controls.Add(en);

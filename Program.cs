@@ -6,8 +6,19 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        Engine.Log("TaskEdit 2.1.0 starting" + (args.Length > 0 ? " args=" + string.Join(' ', args) : ""));
         using var mutex = new Mutex(true, "Global\\TaskEdit.Single", out bool first);
-        if (!first) return;
+        if (!first)
+        {
+            // already running: ask that instance to open its settings instead of dying silently
+            try
+            {
+                uint msg = Native.RegisterWindowMessage("TaskEdit.ShowSettings.2");
+                Native.SendMessageTimeout((IntPtr)0xFFFF, (int)msg, IntPtr.Zero, IntPtr.Zero, 2, 1500, out _);
+            }
+            catch { }
+            return;
+        }
         var cfg = AppConfig.Load();
         if (args.Contains("--restore"))
         {

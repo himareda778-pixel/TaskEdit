@@ -1,9 +1,5 @@
 using System.Diagnostics;
 using System.Drawing;
-using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 namespace TaskEdit;
 
 public class TaskItem
@@ -11,14 +7,14 @@ public class TaskItem
     public string Key = "", Name = "", Exe = "", Lnk = "", Title = "";
     public bool Pinned, Active;
     public List<IntPtr> Wins = new();
-    public ImageSource Icon;
+    public Bitmap Icon;
 }
 
 // Builds the list of app buttons: pinned apps of the real taskbar + every open window, grouped by program.
 public class TaskModel
 {
     readonly List<TaskItem> items = new();
-    readonly Dictionary<string, ImageSource> icons = new();
+    readonly Dictionary<string, Bitmap> icons = new();
     List<(string lnk, string exe, string name)> pinned = new();
     DateTime pinnedRead = DateTime.MinValue;
     string lastSig = "";
@@ -121,16 +117,16 @@ public class TaskModel
         bool changed = sig != lastSig; lastSig = sig; return changed;
     }
 
-    ImageSource LoadIcon(TaskItem it)
+    Bitmap LoadIcon(TaskItem it)
     {
         string ck = it.Lnk.Length > 0 ? it.Lnk : it.Exe.Length > 0 ? it.Exe : it.Key;
         if (icons.TryGetValue(ck, out var c)) return c;
-        ImageSource src = null;
+        Bitmap src = null;
         try
         {
             if (it.Key.StartsWith("uwp:") && it.Wins.Count > 0) src = WindowIcon(it.Wins[0]);
-            if (src == null && it.Lnk.Length > 0 && File.Exists(it.Lnk)) { using var ic = Icon.ExtractAssociatedIcon(it.Lnk); src = ToSource(ic.Handle); }
-            if (src == null && it.Exe.Length > 0 && File.Exists(it.Exe)) { using var ic = Icon.ExtractAssociatedIcon(it.Exe); src = ToSource(ic.Handle); }
+            if (src == null && it.Lnk.Length > 0 && File.Exists(it.Lnk)) { using var ic = Icon.ExtractAssociatedIcon(it.Lnk); src = ToBmp(ic); }
+            if (src == null && it.Exe.Length > 0 && File.Exists(it.Exe)) { using var ic = Icon.ExtractAssociatedIcon(it.Exe); src = ToBmp(ic); }
             if (src == null && it.Wins.Count > 0) src = WindowIcon(it.Wins[0]);
         }
         catch { }
@@ -138,20 +134,28 @@ public class TaskModel
         return src;
     }
 
-    static ImageSource ToSource(IntPtr hicon)
+    static Bitmap ToBmp(IntPtr hicon)
     {
-        var s = Imaging.CreateBitmapSourceFromHIcon(hicon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-        s.Freeze(); return s;
+        if (hicon == IntPtr.Zero) return null;
+        using var t = Icon.FromHandle(hicon);
+        return ToBmp(t);
     }
-    static ImageSource WindowIcon(IntPtr h)
+    static Bitmap ToBmp(Icon ic)
+    {
+        // 32bpp ARGB copy so transparency survives and the source handle can be freed
+        var b = new Bitmap(ic.Width, ic.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(b)) g.DrawIcon(ic, 0, 0);
+        return b;
+    }
+    static Bitmap WindowIcon(IntPtr h)
     {
         foreach (int kind in new[] { 1, 2, 0 })
         {
             Native.SendMessageTimeout(h, Native.WM_GETICON, (IntPtr)kind, IntPtr.Zero, 2, 100, out var r);
-            if (r != IntPtr.Zero) return ToSource(r);
+            if (r != IntPtr.Zero) return ToBmp(r);
         }
         var c = Native.GetClassLongPtr(h, -14);
-        return c != IntPtr.Zero ? ToSource(c) : null;
+        return c != IntPtr.Zero ? ToBmp(c) : null;
     }
 
     public void Click(TaskItem it)
