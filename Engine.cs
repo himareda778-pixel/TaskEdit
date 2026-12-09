@@ -18,10 +18,12 @@ public class Engine : IDisposable
     bool applied;
     string regionKey = "";
     int tick, barFails, rgnFails;
+    bool clipStarted;
     string lastBlock = "";
     bool autoHideLogged, synthLogged, verticalLogged;
     public event Action StatusChanged;
     public event Action<string> RepeatedFailure;   // MainForm shows a balloon the user cannot miss
+    public event Action Clipped;                    // fired once, the first time the real taskbar is clipped
 
     public Engine(AppConfig c) { cfg = c; timer.Tick += (s, e) => Tick(); timer.Start(); }
 
@@ -217,6 +219,8 @@ public class Engine : IDisposable
             }
             else { if (rgnFails > 0) Log("SetWindowRgn recovered"); rgnFails = 0; }
             regionKey = rk;
+            // Nothing needs a watchdog until the taskbar actually carries our clip.
+            if (ok != 0 && !clipStarted) { clipStarted = true; try { Clipped?.Invoke(); } catch { } }
         }
         int state = look.Effect == "Blur" ? 3 : look.Effect == "Acrylic" ? 4 : 2;
         if (tick % 4 == 1) Native.SetAccent(tray, state, Abgr(look.Color, look.Opacity));
@@ -300,11 +304,25 @@ public class Engine : IDisposable
                 Native.SetAccent(w, 0, 0);
                 Native.SetWindowPos(w, IntPtr.Zero, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_FRAMECHANGED | Native.SWP_NOACTIVATE);
             }
-            Native.SendMessage((IntPtr)0xFFFF, Native.WM_SETTINGCHANGE, IntPtr.Zero, "TraySettings");
+            NotifyTraySettings();
         }
         catch { }
         regionKey = "";
         applied = false;
+    }
+
+    public static bool TaskbarFound() => Native.FindWindow("Shell_TrayWnd", null) != IntPtr.Zero;
+
+    // True when the real taskbar still carries our clip: the state that has to be undone after a crash.
+    public static bool TaskbarClipped()
+    {
+        var w = Native.FindWindow("Shell_TrayWnd", null);
+        return w != IntPtr.Zero && HasRegion(w);
+    }
+
+    public static void NotifyTraySettings()
+    {
+        try { Native.SendMessage((IntPtr)0xFFFF, Native.WM_SETTINGCHANGE, IntPtr.Zero, "TraySettings"); } catch { }
     }
 
     public static void EmergencyRestore()

@@ -1,4 +1,4 @@
-; Task Edit 2.0.0 installer (NSIS)
+; Task Edit installer (NSIS)
 ; Per-user install: no admin rights needed, installs under %LOCALAPPDATA%.
 
 !define APPNAME "Task Edit"
@@ -35,6 +35,12 @@ SetCompressor /SOLID lzma
 
 Section "Task Edit (required)" SecMain
     SectionIn RO
+
+    ; Put the original taskbar back BEFORE stopping the old copy: a killed process leaves the real
+    ; taskbar clipped, because the clip lives on Explorer's window, not in our process.
+    IfFileExists "$INSTDIR\${APPEXE}" 0 taskedit_install_norestore
+        ExecWait '"$INSTDIR\${APPEXE}" --restore'
+    taskedit_install_norestore:
 
     ; Stop a running copy so the files can be replaced.
     nsExec::ExecToStack 'taskkill /f /im ${APPEXE}'
@@ -74,9 +80,11 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
-    ; Put the original Windows taskbar back before removing the app.
-    IfFileExists "$INSTDIR\${APPEXE}" 0 +3
+    ; Put the original Windows taskbar back before removing the app. --restore now works even while
+    ; Task Edit is running: it asks that instance to quit and restore itself, then does what is left.
+    IfFileExists "$INSTDIR\${APPEXE}" 0 taskedit_uninstall_norestore
         ExecWait '"$INSTDIR\${APPEXE}" --restore'
+    taskedit_uninstall_norestore:
 
     ; Stop any running copy.
     nsExec::ExecToStack 'taskkill /f /im ${APPEXE}'

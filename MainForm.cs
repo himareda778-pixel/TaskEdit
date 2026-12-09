@@ -17,11 +17,11 @@ public class MainForm : Form
     const int HOTKEY = 1;
     readonly List<Action> refreshers = new();
     readonly System.Windows.Forms.Timer saveTimer = new() { Interval = 400 };
-    uint showMsg;
+    uint showMsg, restoreMsg;
 
     Look L => cfg.Cur;
 
-    public MainForm(AppConfig c, bool showAtStart)
+    public MainForm(AppConfig c, bool showAtStart, bool clockRestart = false)
     {
         cfg = c;
         Text = "Task Edit 2.1.0 — تاسك إيديت";
@@ -35,10 +35,20 @@ public class MainForm : Form
         engine = new Engine(cfg);
         engine.StatusChanged += () => { status.Text = "الحالة: " + engine.Status; status.ForeColor = engine.StatusError ? Color.FromArgb(240, 90, 90) : Color.FromArgb(45, 212, 191); };
         engine.RepeatedFailure += msg => { try { ni.ShowBalloonTip(9000, "Task Edit — محتاج انتباهك", msg, ToolTipIcon.Warning); } catch { } ShowSettings(); };
+        // The watchdog only exists while a clip does: no clip, no second process.
+        engine.Clipped += () => Program.StartWatchdog();
 
         preview.Paint += PaintPreview;
         Controls.Add(body); Controls.Add(preview); Controls.Add(status);
         BuildUi();
+        if (clockRestart)
+        {
+            // One-time only: the tray re-flows when Explorer restarts, so do it after the window is up
+            // instead of killing the shell before the app has even started.
+            var once = new System.Windows.Forms.Timer { Interval = 1200 };
+            once.Tick += (s, e) => { once.Stop(); once.Dispose(); Engine.HardRestore(); };
+            once.Start();
+        }
         saveTimer.Tick += (s, e) => { saveTimer.Stop(); cfg.Save(); };
 
         ni.Icon = Icon; ni.Text = "Task Edit"; ni.Visible = true;
@@ -63,9 +73,11 @@ public class MainForm : Form
         // Ctrl+Alt+Shift+R: panic restore
         Native.RegisterHotKey(Handle, HOTKEY, 0x1 | 0x2 | 0x4, (uint)Keys.R);
         showMsg = Native.RegisterWindowMessage("TaskEdit.ShowSettings.2");
+        restoreMsg = Native.RegisterWindowMessage("TaskEdit.Restore.2");
     }
     protected override void WndProc(ref Message m)
     {
+        if (restoreMsg != 0 && m.Msg == restoreMsg) { Quit(); return; }
         if (showMsg != 0 && m.Msg == showMsg) { ShowSettings(); return; }
         if (m.Msg == 0x312 && m.WParam.ToInt32() == HOTKEY) { cfg.Enabled = false; if (cfg.ClockPolicySetByUs) { Engine.SetClockHidden(false); cfg.ClockPolicySetByUs = false; } cfg.Save(); engine.SoftRestore(); Engine.HardRestore(); }
         base.WndProc(ref m);
@@ -75,10 +87,22 @@ public class MainForm : Form
     {
         ni.Visible = false;
         cfg.Save();
-        engine.Dispose();
+        engine.Dispose();                       // stops the timer and clears the taskbar region
         if (cfg.ClockPolicySetByUs && Engine.ClockHidden()) { Engine.SetClockHidden(false); cfg.ClockPolicySetByUs = false; cfg.Save(); }
-        if (cfg.RestartExplorerOnExit || true) Engine.HardRestore();
+        if (cfg.RestartExplorerOnExit) Engine.HardRestore();
         Native.UnregisterHotKey(Handle, HOTKEY);
+        // Tell the watchdog this exit was clean, but only if the taskbar really is back to normal;
+        // otherwise let the watchdog finish the job once this process is gone.
+        try
+        {
+            if (!Engine.TaskbarClipped())
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TaskEdit");
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "clean.exit"), DateTime.Now.ToString("s"));
+            }
+        }
+        catch { }
         Application.Exit();
     }
 
@@ -156,14 +180,29 @@ public class MainForm : Form
         Section("العناصر");
         Check("إظهار زر Windows", () => L.ShowStart, v => L.ShowStart = v);
         Check("إظهار زر البحث", () => L.ShowSearch, v => L.ShowSearch = v);
-        Check("إظهار أيقونات النظام (رسائل/صوت/نت/لغة...)", () => L.ShowTray, v => L.ShowTray = v);
+        Check("إظهار أيقونات النظام على اليمين (لو قفلتها، شريط ويندوز الأصلي كله هيختفي)", () => L.ShowTray, v => L.ShowTray = v);
         Check("إظهار التطبيقات المثبتة", () => L.ShowPinned, v => L.ShowPinned = v);
         Check("خط صغير تحت التطبيقات المفتوحة", () => L.ShowIndicators, v => L.ShowIndicators = v);
-        var clk = new CheckBox { AutoSize = true, Text = "إظهار الساعة والتاريخ (يعيد تشغيل Explorer)" };
+        var clk = new CheckBox { AutoSize = true, Text = "إظهار الساعة والتاريخ" };
         clk.Checked = L.ShowClock;
-        clk.CheckedChanged += (s, e) => { if (loading) return; L.ShowClock = clk.Checked; cfg.Save(); Engine.SetClockHidden(!clk.Checked); cfg.ClockPolicySetByUs = !clk.Checked; cfg.Save(); Engine.HardRestore(); };
-        refreshers.Add(() => { var o = loading; clk.Checked = L.ShowClock; });
+        var clockNote = new Label { AutoSize = true, Visible = false, ForeColor = Color.FromArgb(230, 180, 90), MaximumSize = new Size(480, 0), Text = "تغيير الساعة بيبان لما ويندوز يعيد تشغيل شريطه. مفيش إعادة تشغيل تلقائية." };
+        var applyClock = new Button { Text = "طبّق تغيير الساعة الآن (بيعيد تشغيل Explorer)", AutoSize = true, FlatStyle = FlatStyle.Flat, Visible = false };
+        applyClock.Click += (s, e) => { applyClock.Visible = false; clockNote.Visible = false; Engine.HardRestore(); };
+        clk.CheckedChanged += (s, e) =>
+        {
+            if (loading) return;
+            L.ShowClock = clk.Checked;
+            Engine.SetClockHidden(!clk.Checked);
+            cfg.ClockPolicySetByUs = !clk.Checked;
+            cfg.Save();
+            Engine.NotifyTraySettings();
+            clockNote.Visible = true;
+            applyClock.Visible = true;
+        };
+        refreshers.Add(() => { clk.Checked = L.ShowClock; });
         body.Controls.Add(clk);
+        body.Controls.Add(clockNote);
+        body.Controls.Add(applyClock);
         Combo("المحاذاة داخل الشريط", new[] { "وسط", "بداية", "نهاية" }, new[] { "Center", "Start", "End" }, () => L.Align, v => L.Align = v);
         Combo("ترتيب العناصر", new[] { "Start ، بحث ، برامج", "بحث ، Start ، برامج", "برامج ، Start ، بحث", "برامج ، بحث ، Start", "Start ، برامج ، بحث", "بحث ، برامج ، Start" },
             new[] { "start,search,tasks", "search,start,tasks", "tasks,start,search", "tasks,search,start", "start,tasks,search", "search,tasks,start" }, () => L.Order, v => L.Order = v);
