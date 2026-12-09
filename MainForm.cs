@@ -24,7 +24,7 @@ public class MainForm : Form
     public MainForm(AppConfig c, bool showAtStart, bool clockRestart = false)
     {
         cfg = c;
-        Text = "Task Edit 2.1.0 — تاسك إيديت";
+        Text = "Task Edit " + Engine.Version + " — تاسك إيديت";
         Icon = new Icon(typeof(MainForm).Assembly.GetManifestResourceStream("TaskEdit.taskedit.ico") ?? Stream.Null, 32, 32);
         Width = 560; Height = 760; StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(24, 27, 34); ForeColor = Color.FromArgb(230, 234, 240);
@@ -116,16 +116,27 @@ public class MainForm : Form
     }
     void Section(string t) => body.Controls.Add(new Label { Text = t, AutoSize = true, Font = new Font("Segoe UI", 11f, FontStyle.Bold), ForeColor = Color.FromArgb(45, 212, 191), Margin = new Padding(0, 12, 0, 4) });
 
-    void Slider(string label, int min, int max, Func<int> get, Action<int> set, string suffix = "")
+    TrackBar Slider(string label, int min, int max, Func<int> get, Action<int> set, string suffix = "", Func<int> maxFn = null)
     {
-        var tb = new TrackBar { Minimum = min, Maximum = max, Width = 240, TickStyle = TickStyle.None, RightToLeft = RightToLeft.No };
+        var tb = new TrackBar { Minimum = min, Maximum = Math.Max(min, max), Width = 240, TickStyle = TickStyle.None, RightToLeft = RightToLeft.No };
         var val = new Label { Width = 60, TextAlign = ContentAlignment.MiddleCenter, Height = 30 };
+        // The ceiling comes from the live layout, so the slider can never reach a value the band cannot give.
+        void Sync()
+        {
+            int m = Math.Max(min, maxFn != null ? maxFn() : max);
+            if (tb.Maximum != m) tb.Maximum = m;
+            if (get() > tb.Maximum) set(tb.Maximum);   // an old config value above the ceiling is brought down to it
+        }
+        sliderSync[tb] = Sync;
         tb.ValueChanged += (s, e) => { val.Text = tb.Value + suffix; set(tb.Value); Changed(); };
-        refreshers.Add(() => { tb.Value = Math.Clamp(get(), min, max); val.Text = tb.Value + suffix; });
+        refreshers.Add(() => { Sync(); tb.Value = Math.Clamp(get(), tb.Minimum, tb.Maximum); val.Text = tb.Value + suffix; });
         var p = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
         p.Controls.Add(tb); p.Controls.Add(val);
         Row(label, p);
+        return tb;
     }
+    readonly Dictionary<TrackBar, Action> sliderSync = new();
+    void SyncSlider(TrackBar tb) { if (tb != null && sliderSync.TryGetValue(tb, out var a)) a(); }
     void Check(string label, Func<bool> get, Action<bool> set)
     {
         var cb = new CheckBox { AutoSize = true, Text = label, Margin = new Padding(0, 2, 0, 2) };
@@ -133,13 +144,14 @@ public class MainForm : Form
         refreshers.Add(() => cb.Checked = get());
         body.Controls.Add(cb);
     }
-    void Combo(string label, string[] items, string[] values, Func<string> get, Action<string> set)
+    ComboBox Combo(string label, string[] items, string[] values, Func<string> get, Action<string> set)
     {
         var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
         cb.Items.AddRange(items);
         cb.SelectedIndexChanged += (s, e) => { if (cb.SelectedIndex >= 0) { set(values[cb.SelectedIndex]); Changed(); } };
         refreshers.Add(() => cb.SelectedIndex = Math.Max(0, Array.IndexOf(values, get())));
         Row(label, cb);
+        return cb;
     }
 
     void BuildUi()
@@ -155,17 +167,17 @@ public class MainForm : Form
         body.Controls.Add(pr);
         profileBox.SelectedIndexChanged += (s, e) => { if (loading || profileBox.SelectedItem == null) return; cfg.Active = (string)profileBox.SelectedItem; Reload(); Changed(); };
 
+        TrackBar iconTb = null; ComboBox alignCb = null;
         Section("الشكل والأبعاد");
-        Slider("عرض الشريط (0 = تلقائي)", 0, 1800, () => L.Width, v => L.Width = v, " px");
-        Slider("ارتفاع الشريط (حد أقصى = ارتفاع شريط ويندوز)", 24, 80, () => L.Height, v => L.Height = v, " px");
+        Slider("عرض الشريط (0 = تلقائي، وأقصى عرض على شاشتك)", 0, 900, () => L.Width, v => { L.Width = v; if (alignCb != null) alignCb.Enabled = v > 0; }, " px", () => Math.Max(200, engine.Last?.MaxPillW ?? 900));
+        Slider("ارتفاع الشريط (حد أقصى = ارتفاع شريط ويندوز)", 24, 40, () => L.Height, v => { L.Height = v; SyncSlider(iconTb); }, " px", () => engine.Last?.MaxH ?? 40);
         Slider("المسافة بين المجموعات", 0, 40, () => L.IconGap, v => L.IconGap = v, " px");
         Slider("هامش داخلي", 0, 40, () => L.Padding, v => L.Padding = v, " px");
         Slider("استدارة الحواف", 0, 40, () => L.Radius, v => L.Radius = v, " px");
-        Slider("حجم الأيقونات", 12, 48, () => L.IconSize, v => L.IconSize = v, " px");
+        iconTb = Slider("حجم الأيقونات", 12, 26, () => L.IconSize, v => L.IconSize = v, " px", () => Math.Max(12, Math.Min(L.Height, engine.Last?.MaxH ?? 40) - 8));
 
         Section("اللون والشفافية");
         Slider("مستوى الشفافية (100 = معتم)", 0, 100, () => L.Opacity, v => L.Opacity = v, "%");
-        Combo("التأثير", new[] { "شفاف بلون (موصى به)", "Blur (ضبابي)", "Acrylic (ضبابي ناعم)" }, new[] { "Solid", "Blur", "Acrylic" }, () => L.Effect, v => L.Effect = v);
         var colorBtn = new Button { Text = "اختيار اللون", Width = 140, FlatStyle = FlatStyle.Flat };
         colorBtn.Click += (s, e) => { using var d = new ColorDialog { Color = ColorTranslator.FromHtml(L.Color) }; if (d.ShowDialog() == DialogResult.OK) { L.Color = ColorTranslator.ToHtml(d.Color); colorBtn.BackColor = d.Color; Changed(); } };
         refreshers.Add(() => colorBtn.BackColor = ColorTranslator.FromHtml(L.Color));
@@ -203,7 +215,8 @@ public class MainForm : Form
         body.Controls.Add(clk);
         body.Controls.Add(clockNote);
         body.Controls.Add(applyClock);
-        Combo("المحاذاة داخل الشريط", new[] { "وسط", "بداية", "نهاية" }, new[] { "Center", "Start", "End" }, () => L.Align, v => L.Align = v);
+        alignCb = Combo("المحاذاة داخل الشريط (تشتغل لما تحدد عرض ثابت)", new[] { "وسط", "بداية", "نهاية" }, new[] { "Center", "Start", "End" }, () => L.Align, v => L.Align = v);
+        refreshers.Add(() => { if (alignCb != null) alignCb.Enabled = L.Width > 0; });
         Combo("ترتيب العناصر", new[] { "Start ، بحث ، برامج", "بحث ، Start ، برامج", "برامج ، Start ، بحث", "برامج ، بحث ، Start", "Start ، برامج ، بحث", "بحث ، برامج ، Start" },
             new[] { "start,search,tasks", "search,start,tasks", "tasks,start,search", "tasks,search,start", "start,tasks,search", "search,tasks,start" }, () => L.Order, v => L.Order = v);
         Section("النظام");
@@ -311,3 +324,4 @@ public class MainForm : Form
         p.AddArc(b.Right - d, b.Bottom - d, d, d, 0, 90); p.AddArc(b.X, b.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
     }
 }
+

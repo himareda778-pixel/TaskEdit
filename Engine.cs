@@ -25,6 +25,11 @@ public class Engine : IDisposable
     public event Action<string> RepeatedFailure;   // MainForm shows a balloon the user cannot miss
     public event Action Clipped;                    // fired once, the first time the real taskbar is clipped
 
+    // The last layout, so the settings window can offer ranges the band can actually reach.
+    public LayoutResult Last { get; private set; }
+
+    public static string Version => typeof(Engine).Assembly.GetName().Version?.ToString(3) ?? "?";
+
     public Engine(AppConfig c) { cfg = c; timer.Tick += (s, e) => Tick(); timer.Start(); }
 
     static string LogDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TaskEdit");
@@ -194,6 +199,7 @@ public class Engine : IDisposable
 
         bool changed = model.Refresh(look.ShowPinned);
         var L = LayoutCalc.Compute(new LayoutInput(tr.Left, tr.Top, tr.W, tr.H, model.Items.Count, look.ShowTray ? tl : 0, look.ShowTray ? trr : 0), look);
+        Last = L;
 
         // ---- right bar: clip the native taskbar to the notification icons only ----
         int rr = Math.Max(0, look.Radius) * 2;
@@ -201,8 +207,9 @@ public class Engine : IDisposable
         Rc box = null;
         if (L.Right != null)
         {
-            int x1 = L.Right.X - tr.Left + cl, x2 = L.Right.X - tr.Left + L.Right.W - cr, y1 = L.Right.Y - tr.Top + ct, y2 = L.Right.Y - tr.Top + L.Right.H - cb;
-            box = (x2 - x1 < 20 || y2 - y1 < 12) ? new Rc(L.Right.X - tr.Left, L.Right.Y - tr.Top, L.Right.W, L.Right.H) : new Rc(x1, y1, x2 - x1, y2 - y1);
+            // Same clamp as the centre bar: a clip value can never cancel the whole background.
+            var cbx = LayoutCalc.ClampClip(L.Right.W, L.Right.H, cl, cr, ct, cb);
+            box = new Rc(L.Right.X - tr.Left + cbx.L, L.Right.Y - tr.Top + cbx.T, L.Right.W - cbx.L - cbx.R, L.Right.H - cbx.T - cbx.B);
         }
         string rk = $"{tr.Left},{tr.Top},{tr.W}x{tr.H}|{box}|{rr}";
         if (rk != regionKey || !HasRegion(tray))
@@ -222,15 +229,14 @@ public class Engine : IDisposable
             // Nothing needs a watchdog until the taskbar actually carries our clip.
             if (ok != 0 && !clipStarted) { clipStarted = true; try { Clipped?.Invoke(); } catch { } }
         }
-        int state = look.Effect == "Blur" ? 3 : look.Effect == "Acrylic" ? 4 : 2;
-        if (tick % 4 == 1) Native.SetAccent(tray, state, Abgr(look.Color, look.Opacity));
+        // Tint the native taskbar behind the tray icons. The centre bar is a layered window and cannot take
+        // a DWM backdrop, so it paints one solid tint instead of offering an effect that never shows.
+        if (tick % 4 == 1) Native.SetAccent(tray, 2, Abgr(look.Color, look.Opacity));
 
         // ---- centre bar: our own window ----
-        bool layered = look.Effect == "Solid";
-        if (bar != null && bar.Layered != layered) { try { bar.Close(); } catch { } bar = null; }
         if (bar == null && (barFails == 0 || tick % 4 == 0))
         {
-            try { bar = new BarWindow(layered, model); changed = true; if (barFails > 0) Log("bar window recovered"); barFails = 0; }
+            try { bar = new BarWindow(model); changed = true; if (barFails > 0) Log("bar window recovered"); barFails = 0; }
             catch (Exception ex)
             {
                 barFails++;
@@ -264,7 +270,7 @@ public class Engine : IDisposable
     public string Diagnose()
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("TaskEdit 2.1.0 diagnostics " + DateTime.Now);
+        sb.AppendLine("TaskEdit " + Version + " diagnostics " + DateTime.Now);
         sb.AppendLine("OS " + Environment.OSVersion + "; screen " + System.Windows.Forms.Screen.PrimaryScreen.Bounds);
         sb.AppendLine("auto-hide: " + (AutoHideOn() ? "ON" : "off"));
         void Walk(IntPtr h, int d)
@@ -370,3 +376,4 @@ public class Engine : IDisposable
 
     public void Dispose() { timer.Stop(); SoftRestore(); }
 }
+

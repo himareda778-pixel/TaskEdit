@@ -33,4 +33,31 @@ var cfg=new AppConfig(); cfg.Profiles["b"]=new Look{Radius=3};
 var js=System.Text.Json.JsonSerializer.Serialize(cfg,new System.Text.Json.JsonSerializerOptions{IncludeFields=true});
 var back=System.Text.Json.JsonSerializer.Deserialize<AppConfig>(js,new System.Text.Json.JsonSerializerOptions{IncludeFields=true});
 Ok(back.Profiles["b"].Radius==3,"profiles roundtrip");
+
+// ---- 2.2.0: every control reaches only values the band can actually give ----
+var band=new LayoutInput(0,984,1280,40,21,1000,1270);
+var rM=LayoutCalc.Compute(band,new Look());
+Ok(rM.MaxH==40,"height ceiling = native taskbar height ("+rM.MaxH+")");
+Ok(rM.MaxPillW>0&&rM.Pill.W<=rM.MaxPillW,"auto pill never wider than its ceiling ("+rM.Pill.W+"/"+rM.MaxPillW+")");
+var rW=LayoutCalc.Compute(band,new Look{Width=1800});
+Ok(rW.Pill.W==rW.MaxPillW,"fixed width above the ceiling is clamped to it ("+rW.Pill.W+")");
+var rH=LayoutCalc.Compute(band,new Look{Height=80});
+Ok(rH.Pill.H==40&&rH.Icon<=32,"height 80 on a 40px band renders 40 (icon "+rH.Icon+")");
+var rI=LayoutCalc.Compute(band,new Look{IconSize=26,Height=34});
+Ok(rI.Icon==26,"icon 26 fits a 34px bar ("+rI.Icon+")");
+foreach (var tb in new[]{(0,0),(20,20),(40,40),(12,12)})
+{
+    var c=LayoutCalc.ClampClip(296,34,0,0,tb.Item1,tb.Item2);
+    Ok(34-c.T-c.B>=LayoutCalc.MinBarH,"clip top "+tb.Item1+"/bottom "+tb.Item2+" keeps a "+(34-c.T-c.B)+"px bar");
+}
+var cLR=LayoutCalc.ClampClip(296,34,400,400,0,0);
+Ok(296-cLR.L-cLR.R>=LayoutCalc.MinBarW,"left+right clip keeps a "+(296-cLR.L-cLR.R)+"px bar");
+var cNeg=LayoutCalc.ClampClip(296,34,-5,-5,-5,-5);
+Ok(cNeg.L==0&&cNeg.R==0&&cNeg.T==0&&cNeg.B==0,"negative clip values are ignored");
+var lA=new Look{Width=600};
+var rA1=LayoutCalc.Compute(new LayoutInput(0,984,1280,40,3,1100,1260),lA);
+lA.Align="Start"; var rA2=LayoutCalc.Compute(new LayoutInput(0,984,1280,40,3,1100,1260),lA);
+lA.Align="End";   var rA3=LayoutCalc.Compute(new LayoutInput(0,984,1280,40,3,1100,1260),lA);
+Ok(rA2.TasksX<rA1.TasksX&&rA1.TasksX<rA3.TasksX,"align moves a fixed-width bar ("+rA2.TasksX+"/"+rA1.TasksX+"/"+rA3.TasksX+")");
+
 Console.WriteLine(fails==0?"ALL PASS":"FAILS "+fails); return fails;

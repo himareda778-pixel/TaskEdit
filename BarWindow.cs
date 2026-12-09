@@ -6,9 +6,12 @@ namespace TaskEdit;
 // The centre bar: our own window, painted by us pixel by pixel.
 // WinForms + GDI+ only (no WPF, no compositor tricks): this renders on every Windows 10 machine,
 // including old GPUs and driver setups where WPF layered windows fail silently.
+//
+// Always a layered window. A layered window cannot take a DWM blur/acrylic backdrop (the composition
+// attribute does not apply to it), so the bar paints one solid tinted background instead of offering
+// an effect that would never show.
 public class BarWindow : Form
 {
-    public readonly bool Layered;
     readonly TaskModel model;
     string key = "";
     readonly List<(Rectangle rc, string kind, TaskItem item)> hits = new();
@@ -16,9 +19,9 @@ public class BarWindow : Form
     LayoutResult cur;
     Look lastLook = new Look();
 
-    public BarWindow(bool layered, TaskModel m)
+    public BarWindow(TaskModel m)
     {
-        Layered = layered; model = m;
+        model = m;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
@@ -54,7 +57,7 @@ public class BarWindow : Form
     {
         cur = L;
         lastLook = look;
-        string k = $"{L.Pill}|{L.Icon}|{L.BtnW}|{L.StartX}|{L.SearchX}|{L.TasksX}|{L.VisibleTasks}|{look.Radius}|{look.Color}|{look.Opacity}|{look.Effect}|{look.ClipLeft},{look.ClipRight},{look.ClipTop},{look.ClipBottom}|{look.ShowIndicators}|{model.Sig}|hov{hover}";
+        string k = $"{L.Pill}|{L.Icon}|{L.BtnW}|{L.StartX}|{L.SearchX}|{L.TasksX}|{L.VisibleTasks}|{look.Radius}|{look.Color}|{look.Opacity}|{look.ClipLeft},{look.ClipRight},{look.ClipTop},{look.ClipBottom}|{look.ShowIndicators}|{model.Sig}|hov{hover}";
         Native.SetWindowPos(Handle, Native.HWND_TOPMOST, L.Pill.X, L.Pill.Y, Math.Max(1, L.Pill.W), Math.Max(1, L.Pill.H),
             Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOREDRAW);
         if (k == key && !force) return;
@@ -72,10 +75,11 @@ public class BarWindow : Form
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-            int cl = look.ClipLeft, cr = look.ClipRight, ct = look.ClipTop, cb = look.ClipBottom;
-            if (W - cl - cr < 20 || H - ct - cb < 12) { cl = cr = ct = cb = 0; }
+            // Clipping trims the background only, never the icons: the buttons keep their layout and the
+            // window keeps its full size, so nothing is cut off and the click targets do not move.
+            var clip = LayoutCalc.ClampClip(W, H, look.ClipLeft, look.ClipRight, look.ClipTop, look.ClipBottom);
             float rr = Math.Max(0, look.Radius);
-            using (var path = Round(new RectangleF(cl, ct, W - cl - cr, H - ct - cb), rr))
+            using (var path = Round(new RectangleF(clip.L, clip.T, W - clip.L - clip.R, H - clip.T - clip.B), rr))
             {
                 var c = ColorTranslator.FromHtml(look.Color);
                 int a = Math.Clamp(look.Opacity * 255 / 100, 0, 255);
@@ -155,16 +159,6 @@ public class BarWindow : Form
             }
         }
         Push(bmp, cur.Pill.X, cur.Pill.Y);
-
-        // Blur / Acrylic: best effort. Ask DWM for the effect on our own window; the painted
-        // colour above stays the fallback if the effect is not available on this machine.
-        if (look.Effect != "Solid")
-        {
-            int state = look.Effect == "Blur" ? 3 : 4;
-            var c = ColorTranslator.FromHtml(look.Color);
-            int a = Math.Clamp(look.Opacity * 255 / 100, 1, 255);
-            Native.SetAccent(Handle, state, (uint)((a << 24) | (c.B << 16) | (c.G << 8) | c.R));
-        }
     }
 
     void Push(Bitmap bmp, int px, int py)

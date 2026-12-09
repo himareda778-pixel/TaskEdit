@@ -11,18 +11,43 @@ public class LayoutResult
     public int StartX = -1, SearchX = -1, TasksX = -1; // x relative to the pill (-1 = hidden)
     public int VisibleTasks;         // how many app buttons fit
     public Rc Right;                 // right bar around the native tray icons, absolute (null when hidden)
+    public int MaxH;                 // tallest bar this band allows: the ceiling the height slider must use
+    public int MaxPillW;             // widest pill this band allows: the ceiling the width slider must use
 }
+
+// How much of each edge is clipped away. Always leaves a bar at least 20x12 so a slider can never
+// cancel the whole background (the old rule silently dropped all four values instead).
+public record ClipBox(int L, int R, int T, int B);
 
 // Pure geometry, no Windows calls: unit-testable. Both bars share one vertical band (centred in the native taskbar),
 // so nothing is moved inside Explorer and nothing can drift.
 public static class LayoutCalc
 {
     public const int TaskGap = 2, BtnPad = 6, RightPad = 8;
+    public const int MinBarW = 20, MinBarH = 12;
+
+    public static ClipBox ClampClip(int w, int h, int l, int r, int t, int b)
+    {
+        int cl = Math.Clamp(l, 0, Math.Max(0, w - MinBarW));
+        int cr = Math.Clamp(r, 0, Math.Max(0, w - MinBarW - cl));
+        int ct = Math.Clamp(t, 0, Math.Max(0, h - MinBarH));
+        int cb = Math.Clamp(b, 0, Math.Max(0, h - MinBarH - ct));
+        return new ClipBox(cl, cr, ct, cb);
+    }
+
+    // The tallest bar the band can hold: the native taskbar height.
+    public static int MaxHeight(int bandH) => Math.Max(24, bandH);
+
+    // The widest pill the band can hold once the right bar keeps its room.
+    public static int MaxPillWidth(int bandW, int rightW, int btn, int pad)
+        => Math.Max(btn + 2 * pad, bandW - 2 * Math.Max(rightW, 0) - 16);
 
     public static LayoutResult Compute(LayoutInput i, Look l)
     {
         var r = new LayoutResult();
-        int h = Math.Clamp(l.Height, 24, Math.Max(24, i.BandH));
+        int maxH = MaxHeight(i.BandH);
+        r.MaxH = maxH;
+        int h = Math.Clamp(l.Height, 24, maxH);
         int y = i.BandY + (i.BandH - h) / 2;
         int icon = Math.Clamp(Math.Min(l.IconSize, h - 8), 12, 64);
         r.Icon = icon;
@@ -41,7 +66,8 @@ public static class LayoutCalc
         order = order.Distinct().ToList();
 
         int pad = Math.Max(0, l.Padding), gap = Math.Max(0, l.IconGap);
-        int maxPill = Math.Max(btn + 2 * pad, i.BandW - 2 * Math.Max(rightW, 0) - 16);
+        int maxPill = MaxPillWidth(i.BandW, rightW, btn, pad);
+        r.MaxPillW = maxPill;
         int fixedParts = 0, nFixed = 0;
         if (l.ShowStart) { fixedParts += btn; nFixed++; }
         if (l.ShowSearch) { fixedParts += btn; nFixed++; }

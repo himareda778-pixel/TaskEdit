@@ -12,7 +12,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        Engine.Log("TaskEdit 2.1.0 starting" + (args.Length > 0 ? " args=" + string.Join(' ', args) : ""));
+        Engine.Log("TaskEdit " + Engine.Version + " starting" + (args.Length > 0 ? " args=" + string.Join(' ', args) : ""));
 
         // Restore and watchdog run without the single-instance mutex on purpose: they exist exactly for the
         // cases where another copy is still running, or the previous one died without cleaning up.

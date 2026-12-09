@@ -3,13 +3,13 @@
 
 !define APPNAME "Task Edit"
 !define APPEXE "TaskEdit.exe"
-!define APPVERSION "2.1.0"
+!define APPVERSION "2.2.0"
 !define PUBLISHER "himareda778-pixel"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskEdit"
 
 Unicode true
 Name "${APPNAME} ${APPVERSION}"
-OutFile "TaskEdit-Setup-2.1.0.exe"
+OutFile "TaskEdit-Setup-2.2.0.exe"
 InstallDir "$LOCALAPPDATA\TaskEdit"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -107,3 +107,4 @@ Section "Uninstall"
 
     DeleteRegKey HKCU "${UNINSTKEY}"
 SectionEnd
+
