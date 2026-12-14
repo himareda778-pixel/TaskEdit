@@ -214,8 +214,9 @@ namespace TaskEdit.UI
                     SettingLedger.Record("Height", "SHAppBarMessage(ABM_SETPOS) + MoveWindow + GetWindowRect", sizeOk && position.Ok,
                         "window is " + actual.Width + "x" + actual.Height + " at " + actual + " (" + position.Note + ")");
                     SettingLedger.Record("Width", "GetWindowRect after ABM_SETPOS", actual.Width == w, actual.Width + "px wide");
-                    SettingLedger.Record("EdgeMargin", "bar bottom against the screen edge", true,
-                        "bar bottom " + actual.Bottom + ", screen bottom " + (screen.Bounds.Y + screen.Bounds.Height));
+                    int expectedBottom = screen.Bounds.Y + screen.Bounds.Height - _applied.EdgeMargin;
+                    SettingLedger.Record("EdgeMargin", "bar bottom against the screen edge", actual.Bottom == expectedBottom,
+                        "bar bottom " + actual.Bottom + ", expected " + expectedBottom + " (screen bottom " + (screen.Bounds.Y + screen.Bounds.Height) + " minus " + _applied.EdgeMargin + ")");
                 }
 
                 _layout = Translate(computed, final);
