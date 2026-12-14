@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>TaskEdit-Setup</AssemblyName>
+    <RootNamespace>TaskEdit.Setup</RootNamespace>
+    <ApplicationIcon>..\..\taskedit.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Product>Task Edit</Product>
+    <Company>Ibrahim Reda</Company>
+    <PayloadDir Condition="'$(PayloadDir)' == ''">..\TaskEdit\bin\Release\net472</PayloadDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <EmbeddedResource Include="$(PayloadDir)\TaskEdit.exe" LogicalName="payload/TaskEdit.exe" />
+    <EmbeddedResource Include="$(PayloadDir)\TaskEdit.exe.config" LogicalName="payload/TaskEdit.exe.config" />
+    <EmbeddedResource Include="$(PayloadDir)\TaskEdit.Core.dll" LogicalName="payload/TaskEdit.Core.dll" />
+    <EmbeddedResource Include="$(PayloadDir)\Newtonsoft.Json.dll" LogicalName="payload/Newtonsoft.Json.dll" />
+    <EmbeddedResource Include="..\..\dist\Restore-Taskbar.bat" LogicalName="payload/Restore-Taskbar.bat" />
+  </ItemGroup>
+</Project>

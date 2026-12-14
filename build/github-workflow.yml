@@ -1,0 +1,25 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: unit tests
+        run: dotnet run --project tests/TaskEdit.Core.Tests/TaskEdit.Core.Tests.csproj -c Release
+      - name: app
+        run: dotnet build src/TaskEdit/TaskEdit.csproj -c Release
+      - name: installer
+        run: dotnet build src/TaskEdit.Setup/TaskEdit.Setup.csproj -c Release -p:PayloadDir=src/TaskEdit/bin/Release/net472
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TaskEdit-Setup
+          path: src/TaskEdit.Setup/bin/Release/net472/TaskEdit-Setup.exe
