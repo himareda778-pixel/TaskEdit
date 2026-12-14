@@ -10,9 +10,9 @@
     <RootNamespace>TaskEdit</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\taskedit.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>$(AppVersion)</Version>
+    <FileVersion>$(AppVersion).0</FileVersion>
+    <AssemblyVersion>$(AppVersion).0</AssemblyVersion>
     <Product>Task Edit</Product>
     <Company>Ibrahim Reda</Company>
     <Copyright>Ibrahim Reda</Copyright>

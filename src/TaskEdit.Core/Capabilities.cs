@@ -46,45 +46,51 @@ namespace TaskEdit.Core
             int byDpi = Num.Scale(120, c.Dpi);
             int max = Math.Min(byScreen, byDpi);
             if (max < MinBarHeight) max = MinBarHeight;
-            return new Range(MinBarHeight, max, "tallest bar that still leaves " + c.ScreenHeight + "px of screen usable");
+            return new Range(MinBarHeight, max, "أطول شريط ممكن مع ترك مساحة قابلة للاستخدام من الشاشة (" + c.ScreenHeight + " بكسل)");
         }
 
         public static Range IconSize(Capabilities c, int barHeight)
         {
             int max = Math.Max(16, barHeight - Num.Scale(10, c.Dpi));
-            return new Range(12, max, "icon plus padding must fit the " + barHeight + "px bar");
+            return new Range(12, max, "الأيقونة مع حشوها لازم تدخل في شريط ارتفاعه " + barHeight + " بكسل");
         }
 
         public static Range IconGap(Capabilities c, int barHeight)
         {
             int max = Math.Max(4, barHeight / 2);
-            return new Range(0, max, "a gap wider than half the bar would push icons out of it");
+            return new Range(0, max, "المسافة الأوسع من نصف الشريط تُخرج الأيقونات منه");
         }
 
         public static Range CornerRadius(Capabilities c, int barHeight)
         {
             int max = Math.Max(0, barHeight / 2);
-            return new Range(0, max, "radius above half the height stops being a corner");
+            return new Range(0, max, "استدارة أكبر من نصف الارتفاع ما تعتبرش حافة");
         }
 
         public static Range Padding(Capabilities c, int barHeight)
         {
             int max = Math.Max(4, barHeight / 2);
-            return new Range(0, max, "padding must leave room for at least one icon");
+            return new Range(0, max, "الحشو لازم يسيب مكان لأيقونة واحدة على الأقل");
         }
 
         public static Range EdgeMargin(Capabilities c)
         {
             int max = Math.Max(0, Math.Min(c.ScreenWidth / 4, c.ScreenHeight / 4));
-            return new Range(0, max, "margin is capped at a quarter of the screen so the bar keeps its room");
+            return new Range(0, max, "المسافة محدودة بربع الشاشة حتى يحتفظ الشريط بمكانه");
         }
 
         public static Range Width(Capabilities c, int edgeMargin)
         {
             int max = Math.Max(240, c.ScreenWidth - 2 * edgeMargin);
-            return new Range(0, max, "0 = fit content, " + max + "px is the widest bar this screen holds");
+            return new Range(0, max, "0 = على قد المحتوى، و" + max + " بكسل هو أوسع شريط تستوعبه الشاشة");
         }
 
-        public static Range Opacity() => new Range(0, 100, "0 = fully transparent, 100 = solid");
+        public static Range ClockSize(Capabilities c, int barHeight)
+        {
+            int max = Math.Max(9, barHeight - Num.Scale(12, c.Dpi));
+            return new Range(9, max, "نص الساعة لازم يدخل جوه شريط ارتفاعه " + barHeight + " بكسل");
+        }
+
+        public static Range Opacity() => new Range(0, 100, "0 = شفاف تمامًا، 100 = معتم تمامًا");
     }
 }

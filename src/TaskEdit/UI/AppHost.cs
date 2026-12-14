@@ -43,7 +43,7 @@ namespace TaskEdit.UI
 
             _tray = new NotifyIcon();
             _tray.Icon = LoadIcon();
-            _tray.Text = "Task Edit";
+            _tray.Text = "Task Edit — إبراهيم رضا";
             _tray.Visible = true;
             _tray.DoubleClick += delegate { ShowSettings(); };
             _tray.ContextMenuStrip = BuildTrayMenu();
@@ -78,12 +78,12 @@ namespace TaskEdit.UI
         private ContextMenuStrip BuildTrayMenu()
         {
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Settings\u2026", null, delegate { ShowSettings(); });
-            menu.Items.Add("Run the self-test", null, delegate { RunSelfTestInteractive(); });
+            menu.Items.Add("الإعدادات\u2026", null, delegate { ShowSettings(); });
+            menu.Items.Add("تشغيل الاختبار الذاتي", null, delegate { RunSelfTestInteractive(); });
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Bring back the Windows taskbar", null, delegate { RestoreWindowsTaskbar(); });
+            menu.Items.Add("إرجاع شريط مهام ويندوز", null, delegate { RestoreWindowsTaskbar(); });
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Exit Task Edit", null, delegate { Exit(); });
+            menu.Items.Add("إغلاق البرنامج", null, delegate { Exit(); });
             return menu;
         }
 

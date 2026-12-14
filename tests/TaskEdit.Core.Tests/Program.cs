@@ -71,6 +71,7 @@ namespace TaskEdit.Core.Tests
                 var host = item.InCapsule ? r.Capsule : r.Centre;
                 Check(host.ContainsRect(item.Rect), "item " + item + " is outside its capsule " + host);
                 Check(item.Rect.H <= r.Bar.H, "item taller than the bar: " + item);
+                if (item.Kind == BarItemKind.Clock) continue; // the clock is text, not a square button
                 CheckEq(r.ButtonWidth, item.Rect.W, "button width drifted from the layout width");
                 CheckEq(r.ButtonWidth, item.Rect.H, "buttons are not square");
             }
@@ -252,6 +253,61 @@ namespace TaskEdit.Core.Tests
                 var r = BarLayout.Compute(input);
                 Check(r.Bar.X >= 1280, "bar left edge must be on the second monitor: " + r.Bar);
                 AssertInvariants(r, caps, look);
+            });
+
+            Run("split mode centres the middle on the screen", () =>
+            {
+                var caps = Caps(1280, 1024);
+                var look = SettingsRules.Apply(Look(), caps).Applied;
+                look.LayoutMode = "split";
+                var input = Input(look, caps, 3, 6);
+                input.ClockTextWidth = 96;
+                var r = BarLayout.Compute(input);
+                AssertInvariants(r, caps, look);
+                Check(r.CentreVisible, "the centre section should be visible");
+                int screenCentre = 1280 / 2;
+                Check(Math.Abs(r.Centre.CenterX - screenCentre) <= 1, "centre must sit on the screen centre, not the free space: " + r.Centre);
+            });
+
+            Run("split mode sizes the right piece from the clock and leaves a real gap", () =>
+            {
+                var caps = Caps(1280, 1024);
+                var look = SettingsRules.Apply(Look(), caps).Applied;
+                look.LayoutMode = "split";
+                var input = Input(look, caps, 3, 6);
+                input.ClockTextWidth = 120;
+                var r = BarLayout.Compute(input);
+                AssertInvariants(r, caps, look);
+                var clock = r.Items.Find(i => i.Kind == BarItemKind.Clock);
+                Check(clock != null, "a clock should be placed in the right piece");
+                Check(clock.Rect.W >= 120, "clock area must be at least the measured text width: " + clock.Rect.W);
+                Check(r.Capsule.ContainsRect(clock.Rect), "clock must sit inside the right piece");
+                Check(r.Capsule.Right == r.Bar.Right, "right piece must be flush with the bar's right edge");
+                // a wider clock makes a wider piece
+                var narrow = Input(look, caps, 3, 6);
+                narrow.ClockTextWidth = 60;
+                var r2 = BarLayout.Compute(narrow);
+                Check(r.Capsule.W > r2.Capsule.W, "a wider clock must widen the right piece: " + r.Capsule.W + " vs " + r2.Capsule.W);
+                // the gap between the two sections holds nothing at all
+                int gapLeft = r.Centre.Right;
+                int gapRight = r.Capsule.X;
+                Check(gapRight > gapLeft, "there must be empty space between the sections");
+                foreach (var item in r.Items)
+                    Check(item.Rect.Right <= gapLeft || item.Rect.X >= gapRight, "something was drawn in the gap: " + item);
+            });
+
+            Run("split mode on a narrow screen drops items instead of overlapping", () =>
+            {
+                var caps = Caps(640, 480);
+                var look = SettingsRules.Apply(Look(), caps).Applied;
+                look.LayoutMode = "split";
+                var input = Input(look, caps, 8, 14);
+                input.ClockTextWidth = 150;
+                var r = BarLayout.Compute(input);
+                AssertInvariants(r, caps, look);
+                if (r.CentreVisible && r.CapsuleVisible)
+                    Check(!r.Centre.IntersectsWith(r.Capsule), "sections must not overlap");
+                Check(r.Warnings.Count > 0, "dropping something must be reported");
             });
 
             Run("colour parsing and opacity", () =>

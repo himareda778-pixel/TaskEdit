@@ -49,6 +49,9 @@ namespace TaskEdit.Core
             new SettingInfo { Name = "AutoStart", Group = GroupSystem, Api = "schtasks /Create with a logon trigger (HKCU Run as fallback)", Proof = "schtasks /Query reads the task back; Status tab names the mechanism in use" },
             new SettingInfo { Name = "TopMost", Group = GroupSystem, Api = "SetWindowPos(HWND_TOPMOST/HWND_NOTOPMOST)", Proof = "GetWindowLong(GWL_EXSTYLE) & WS_EX_TOPMOST read back" },
             new SettingInfo { Name = "Monitor", Group = GroupSystem, Api = "AppBar rect on the chosen screen", Proof = "bar rectangle logged against that monitor's bounds" },
+            new SettingInfo { Name = "LayoutMode", Group = GroupElements, Api = "layout mode: dock (one capsule each side) or split (centre on the screen, clock piece on the right)", Proof = "layout rectangles logged; unit tested" },
+            new SettingInfo { Name = "ShowClock", Group = GroupElements, Api = "renderer draws the clock text into the right piece", Proof = "the clock rectangle is as wide as the measured text; unit tested" },
+            new SettingInfo { Name = "ClockSize", Group = GroupElements, Api = "font size used to measure and draw the clock", Proof = "the measured clock width changes with the size and is logged" },
             new SettingInfo { Name = "Pinned", Group = GroupSystem, Api = "layout + ShellExecute on click", Proof = "pinned list length logged; icons resolved from the .lnk" }
         };
 

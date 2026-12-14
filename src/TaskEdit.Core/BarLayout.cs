@@ -36,6 +36,9 @@ namespace TaskEdit.Core
         public int MonitorTop { get; set; }
         public int PinnedCount { get; set; }
         public int RunningCount { get; set; }
+
+        /// <summary>Width of the clock text, measured by the caller with the real font. 0 hides the clock area.</summary>
+        public int ClockTextWidth { get; set; }
     }
 
     public sealed class BarLayoutResult
@@ -104,6 +107,12 @@ namespace TaskEdit.Core
             r.ButtonWidth = btn;
             r.IconSize = icon;
             r.Height = h;
+
+            // ---- split mode: centre on the screen, right piece sized to the clock, empty gap between ----
+            if (string.Equals(look.LayoutMode, "split", StringComparison.OrdinalIgnoreCase))
+            {
+                return ComputeSplit(input, r, barX, barY, barW, h, pad, gap, btn, capsulePad, dpi);
+            }
 
             // ---- right capsule ----
             var capsuleKinds = new List<BarItemKind>();
@@ -216,6 +225,161 @@ namespace TaskEdit.Core
                 int inner = centreW - 2 * padEff;
                 int startX = cx + padEff + Math.Max(0, (inner - content) / 2);
                 int ix = startX;
+                int pinnedIndex = 0, runningIndex = 0;
+                foreach (var k in order)
+                {
+                    if (k == BarItemKind.Start && showStart)
+                    {
+                        r.Items.Add(new PlacedItem { Kind = BarItemKind.Start, Rect = new Rc(ix, barY + (h - btn) / 2, btn, btn) });
+                        ix += btn + gap;
+                    }
+                    else if (k == BarItemKind.Search && showSearch)
+                    {
+                        r.Items.Add(new PlacedItem { Kind = BarItemKind.Search, Rect = new Rc(ix, barY + (h - btn) / 2, btn, btn) });
+                        ix += btn + gap;
+                    }
+                    else if (k == BarItemKind.Pinned)
+                    {
+                        for (int i = 0; i < pinned; i++)
+                        {
+                            r.Items.Add(new PlacedItem { Kind = BarItemKind.Pinned, Index = pinnedIndex++, Rect = new Rc(ix, barY + (h - btn) / 2, btn, btn) });
+                            ix += btn + gap;
+                        }
+                    }
+                    else if (k == BarItemKind.Running)
+                    {
+                        for (int i = 0; i < running; i++)
+                        {
+                            r.Items.Add(new PlacedItem { Kind = BarItemKind.Running, Index = runningIndex++, Rect = new Rc(ix, barY + (h - btn) / 2, btn, btn) });
+                            ix += btn + gap;
+                        }
+                    }
+                }
+            }
+
+            return r;
+        }
+
+        private static BarLayoutResult ComputeSplit(LayoutInput input, BarLayoutResult r, int barX, int barY, int barW,
+            int h, int pad, int gap, int btn, int capsulePad, int dpi)
+        {
+            var caps = input.Caps;
+            var look = input.Look;
+
+            var pieceKinds = new List<BarItemKind>();
+            foreach (var k in new[] { BarItemKind.Network, BarItemKind.Volume, BarItemKind.Notifications, BarItemKind.TraySettings })
+                if (look.IsShown(k)) pieceKinds.Add(k);
+
+            int clockW = look.ShowClock ? Math.Max(btn, input.ClockTextWidth + Num.Scale(10, dpi)) : 0;
+            Func<int, int> pieceWidthOf = count => count * btn + Math.Max(0, count - 1) * gap
+                         + (clockW > 0 ? (count > 0 ? gap : 0) + clockW : 0)
+                         + 2 * capsulePad;
+            int pieceW = pieceWidthOf(pieceKinds.Count);
+            while (pieceKinds.Count > 0 && pieceW > barW - btn)
+            {
+                var dropped = pieceKinds[pieceKinds.Count - 1];
+                pieceKinds.RemoveAt(pieceKinds.Count - 1);
+                pieceW = pieceWidthOf(pieceKinds.Count);
+                r.Warnings.Add("right piece item '" + BarItemKindText.ToText(dropped) + "' hidden: no room at this width");
+            }
+            if (clockW > 0 && pieceW > barW - btn)
+            {
+                clockW = Math.Max(0, barW - btn - (pieceKinds.Count * btn + Math.Max(0, pieceKinds.Count - 1) * gap + 2 * capsulePad));
+                pieceW = pieceWidthOf(pieceKinds.Count);
+                r.Warnings.Add("clock narrowed: no room at this width");
+            }
+            int pieceX = barX + barW - pieceW;
+            r.Capsule = new Rc(pieceX, barY, pieceW, h);
+
+            int px = pieceX + capsulePad;
+            foreach (var k in pieceKinds)
+            {
+                r.Items.Add(new PlacedItem { Kind = k, Rect = new Rc(px, barY + (h - btn) / 2, btn, btn), InCapsule = true });
+                px += btn + gap;
+            }
+            if (clockW > 0)
+            {
+                int clockX = Math.Min(px, pieceX + pieceW - capsulePad - clockW);
+                r.Items.Add(new PlacedItem { Kind = BarItemKind.Clock, Rect = new Rc(clockX, barY, clockW, h), InCapsule = true });
+            }
+
+            var order = look.CentreOrder();
+            bool showStart = look.ShowStart;
+            bool showSearch = look.ShowSearch;
+            int pinned = look.IsShown(BarItemKind.Pinned) ? Math.Max(0, input.PinnedCount) : 0;
+            int running = look.IsShown(BarItemKind.Running) ? Math.Max(0, input.RunningCount) : 0;
+
+            Func<int, int, bool, bool, int> contentOf = (p, run, st, se) =>
+            {
+                var widths = new List<int>();
+                foreach (var k in order)
+                {
+                    if (k == BarItemKind.Start && st) widths.Add(btn);
+                    else if (k == BarItemKind.Search && se) widths.Add(btn);
+                    else if (k == BarItemKind.Pinned) for (int i = 0; i < p; i++) widths.Add(btn);
+                    else if (k == BarItemKind.Running) for (int i = 0; i < run; i++) widths.Add(btn);
+                }
+                if (widths.Count == 0) return 0;
+                int total = 0;
+                foreach (var w in widths) total += w;
+                return total + gap * (widths.Count - 1);
+            };
+
+            // the centre is centred on the screen, so it has the same room on both sides: from the screen
+            // edge to the middle, minus half the right piece and the gap
+            int screenCentre = input.MonitorLeft + caps.ScreenWidth / 2;
+            int halfRoom = Math.Max(0, Math.Min(screenCentre - barX, (pieceX - gap) - screenCentre));
+
+            int padEff = pad;
+            int content = contentOf(pinned, running, showStart, showSearch);
+            while (padEff > 0 && content + 2 * padEff > halfRoom * 2) padEff--;
+            while (running > 0 && content + 2 * padEff > halfRoom * 2)
+            {
+                running--;
+                content = contentOf(pinned, running, showStart, showSearch);
+            }
+            if (running < input.RunningCount && look.IsShown(BarItemKind.Running))
+                r.Warnings.Add((input.RunningCount - running) + " running app(s) hidden: no room at this width");
+            while (pinned > 0 && content + 2 * padEff > halfRoom * 2)
+            {
+                pinned--;
+                content = contentOf(pinned, running, showStart, showSearch);
+            }
+            if (pinned < input.PinnedCount && look.IsShown(BarItemKind.Pinned))
+                r.Warnings.Add((input.PinnedCount - pinned) + " pinned app(s) hidden: no room at this width");
+            if (showSearch && content + 2 * padEff > halfRoom * 2)
+            {
+                showSearch = false;
+                content = contentOf(pinned, running, showStart, showSearch);
+                r.Warnings.Add("search button hidden: no room at this width");
+            }
+            if (showStart && content + 2 * padEff > halfRoom * 2)
+            {
+                showStart = false;
+                content = contentOf(pinned, running, showStart, showSearch);
+                r.Warnings.Add("start button hidden: no room at this width");
+            }
+
+            r.VisiblePinned = pinned;
+            r.VisibleRunning = running;
+
+            int centreW = 0;
+            if (content > 0 && content + 2 * padEff <= halfRoom * 2)
+                centreW = Math.Min(halfRoom * 2, Math.Max(content + 2 * padEff, Math.Min(h, halfRoom * 2)));
+            if (centreW < btn) centreW = 0;
+
+            int cx = screenCentre - centreW / 2;
+            if (centreW > 0 && (cx < barX || cx + centreW > pieceX - gap))
+            {
+                centreW = 0;
+                r.Warnings.Add("centre bar hidden: the bar is too narrow for a centre section and a clock piece");
+            }
+            r.Centre = centreW <= 0 ? new Rc(barX, barY, 0, h) : new Rc(cx, barY, centreW, h);
+
+            if (centreW > 0)
+            {
+                int inner = centreW - 2 * padEff;
+                int ix = cx + padEff + Math.Max(0, (inner - content) / 2);
                 int pinnedIndex = 0, runningIndex = 0;
                 foreach (var k in order)
                 {

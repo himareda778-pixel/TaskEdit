@@ -23,6 +23,10 @@ A portable ZIP is attached to the same release. Unzip it anywhere and run `TaskE
 
 ## What is on the bar
 
+The bar has two layouts. **Dock** (the default): one centre section and one section on the right.
+**Split**: the centre section is centred on the screen, a separate piece on the right is sized to the
+clock, and the space between them is empty. Choose it in Settings > Elements.
+
 | Part | What it does | How |
 | --- | --- | --- |
 | Windows button | opens the Start menu | the Win key is sent with `SendInput`; Windows has no supported call to open Start |
@@ -33,6 +37,7 @@ A portable ZIP is attached to the same release. Unzip it anywhere and run `TaskE
 | Volume | level and mute | `waveOutGetVolume` |
 | Notifications | opens the Action Center | `SendInput` Win+A |
 | Tray settings | opens the Windows page where tray icons are chosen | `ms-settings:taskbar` |
+| Clock | the time, in the right piece; its width is measured from the real font | GDI+ text, measured with `MeasureString` |
 
 Right-click the bar for settings, pinning, the self-test, "bring back the Windows taskbar", and exit.
 
@@ -43,6 +48,10 @@ to Explorer. Any app that claims to "move the tray icons into my bar" is either 
 own windows (which Explorer undoes at the next restart) or drawing its own copies. Task Edit does
 neither: the right capsule shows its own live readings, and the tray shortcut opens the Windows page
 where the real icons are chosen.
+
+## Who made it
+
+Task Edit, by Ibrahim Reda. The About tab in Settings shows the version and the folders it uses.
 
 ## Where things live
 

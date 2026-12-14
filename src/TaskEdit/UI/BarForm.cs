@@ -39,12 +39,18 @@ namespace TaskEdit.UI
         private bool _taskbarHidden;
         private int _startMenuTicks;
         private int _catalogTicks;
+        private readonly Timer _animTimer = new Timer();
+        private DateTime _fadeStart = DateTime.MinValue;
+        private double _hoverProgress = 1.0;
+        private bool _hoverTarget;
+        private readonly Dictionary<long, DateTime> _appearAt = new Dictionary<long, DateTime>();
+        private string _clockText = "";
         private bool _startMenuWasOpen;
 
         public BarForm(AppHost host)
         {
             _host = host;
-            Text = "Task Edit bar";
+            Text = "Task Edit";
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -58,6 +64,8 @@ namespace TaskEdit.UI
             _indicatorTimer.Tick += delegate { OnIndicatorTick(); };
             _startMenuTimer.Interval = 300;
             _startMenuTimer.Tick += delegate { OnStartMenuTick(); };
+            _animTimer.Interval = 16;
+            _animTimer.Tick += delegate { OnAnimationTick(); };
             BuildMenu();
         }
 
@@ -92,6 +100,7 @@ namespace TaskEdit.UI
             bool hotkey = Native.Native.RegisterHotKey(Handle, 1, Native.Native.MOD_CONTROL | Native.Native.MOD_ALT | Native.Native.MOD_SHIFT, Native.Native.VK_R);
             SettingLedger.Record("Hotkey", "RegisterHotKey Ctrl+Alt+Shift+R", hotkey, hotkey ? "registered" : "could not register the restore hotkey");
             RefreshCatalog();
+            PlayEntranceAnimation();
             ApplyAll("bar created");
             _catalogTimer.Start();
             _indicatorTimer.Start();
@@ -193,7 +202,8 @@ namespace TaskEdit.UI
                     MonitorLeft = screen.Bounds.X,
                     MonitorTop = screen.Bounds.Y,
                     PinnedCount = _pinned.Count,
-                    RunningCount = _running.Count
+                    RunningCount = _running.Count,
+                    ClockTextWidth = _applied.ShowClock ? MeasureClockWidth(_applied.ClockSize) : 0
                 };
                 // hide the real taskbar first: the shell keeps its own taskbar on the extreme edge,
                 // so the reserved rectangle is only the bottom edge once it is out of the way
@@ -328,10 +338,32 @@ namespace TaskEdit.UI
                 Glyph = Color.FromArgb(glyph.A, glyph.R, glyph.G, glyph.B),
                 IconFor = IconFor,
                 HoveredIndex = _hoverIndex,
-                Indicators = _indicators
+                Indicators = _indicators,
+                ClockText = ClockText(_applied),
+                ClockSize = _applied.ClockSize,
+                ItemProgress = ItemProgress,
+                HoverProgress = _hoverProgress
             };
             using (var bmp = BarRenderer.Render(state))
-                PaintLayered(bmp);
+            {
+                double fade = CurrentFade();
+                if (fade >= 0.999) PaintLayered(bmp);
+                else
+                {
+                    using (var faded = new Bitmap(bmp.Width, bmp.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+                    {
+                        using (var g = Graphics.FromImage(faded))
+                        using (var attributes = new System.Drawing.Imaging.ImageAttributes())
+                        {
+                            var matrix = new System.Drawing.Imaging.ColorMatrix { Matrix33 = (float)Math.Max(0.0, fade) };
+                            attributes.SetColorMatrix(matrix);
+                            g.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height), 0, 0, bmp.Width, bmp.Height,
+                                GraphicsUnit.Pixel, attributes);
+                        }
+                        PaintLayered(faded);
+                    }
+                }
+            }
         }
 
         private Bitmap IconFor(PlacedItem item)
@@ -402,6 +434,8 @@ namespace TaskEdit.UI
             }
             if (index == _hoverIndex) return;
             _hoverIndex = index;
+            _hoverTarget = index >= 0;
+            if (!_animTimer.Enabled) _animTimer.Start();
             RenderAndPaint();
         }
 
@@ -496,6 +530,77 @@ namespace TaskEdit.UI
             }
         }
 
+        // ---- animation ----
+
+        /// <summary>Starts the bar fading in. Called at startup and by the self-test so it can be measured.</summary>
+        public void PlayEntranceAnimation()
+        {
+            _fadeStart = DateTime.UtcNow;
+            _animTimer.Start();
+        }
+
+        private double CurrentFade()
+        {
+            if (_fadeStart == DateTime.MinValue) return 1.0;
+            double elapsed = (DateTime.UtcNow - _fadeStart).TotalMilliseconds;
+            return Math.Max(0.0, Math.Min(1.0, elapsed / 240.0));
+        }
+
+        private double ItemProgress(PlacedItem item)
+        {
+            long key = 0;
+            if (item.Kind == BarItemKind.Running && item.Index < _running.Count) key = _running[item.Index].Hwnd.ToInt64();
+            else if (item.Kind == BarItemKind.Pinned && item.Index < _pinned.Count) key = _pinned[item.Index].Path.GetHashCode();
+            else return 1.0;
+            DateTime at;
+            if (!_appearAt.TryGetValue(key, out at)) return 1.0;
+            double elapsed = (DateTime.UtcNow - at).TotalMilliseconds;
+            return Math.Max(0.0, Math.Min(1.0, elapsed / 180.0));
+        }
+
+        private bool AnimationActive()
+        {
+            if (CurrentFade() < 0.999) return true;
+            if (Math.Abs(_hoverProgress - (_hoverTarget ? 1.0 : 0.0)) > 0.01) return true;
+            var now = DateTime.UtcNow;
+            foreach (var at in _appearAt.Values)
+                if ((now - at).TotalMilliseconds < 200) return true;
+            return false;
+        }
+
+        private void OnAnimationTick()
+        {
+            double target = _hoverTarget ? 1.0 : 0.0;
+            double step = 1.0 / (140.0 / 16.0);
+            if (_hoverProgress < target) _hoverProgress = Math.Min(target, _hoverProgress + step);
+            else if (_hoverProgress > target) _hoverProgress = Math.Max(target, _hoverProgress - step);
+            RenderAndPaint();
+            if (!AnimationActive())
+            {
+                _animTimer.Stop();
+                _hoverProgress = _hoverTarget ? 1.0 : 0.0;
+                RenderAndPaint();
+            }
+        }
+
+        private static int MeasureClockWidth(int size)
+        {
+            try
+            {
+                using (var bitmap = new Bitmap(1, 1))
+                using (var g = Graphics.FromImage(bitmap))
+                using (var font = new Font("Segoe UI", Math.Max(8, size), FontStyle.Regular, GraphicsUnit.Pixel))
+                    return (int)Math.Ceiling(g.MeasureString("23:59", font).Width);
+            }
+            catch (Exception) { return 60; }
+        }
+
+        private static string ClockText(BarSettings look)
+        {
+            if (look == null || !look.ShowClock) return "";
+            return DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         // ---- timers ----
 
         private void OnCatalogTick()
@@ -513,8 +618,15 @@ namespace TaskEdit.UI
                 bool runningChanged = signature != _runningSignature;
                 if (runningChanged)
                 {
+                    var before = new HashSet<long>();
+                    foreach (var a in _running) before.Add(a.Hwnd.ToInt64());
                     _runningSignature = signature;
                     _running = running;
+                    var now = DateTime.UtcNow;
+                    foreach (var a in _running)
+                        if (!before.Contains(a.Hwnd.ToInt64())) _appearAt[a.Hwnd.ToInt64()] = now;
+                    if (_appearAt.Count > 64) _appearAt.Clear();
+                    if (!_animTimer.Enabled) _animTimer.Start();
                 }
                 bool pinnedChanged = false;
                 if (++_catalogTicks % 6 == 0 || _pinned.Count == 0)
@@ -535,9 +647,15 @@ namespace TaskEdit.UI
         private void OnIndicatorTick()
         {
             var state = SystemIndicators.Read();
-            if (state.Signature() == _indicators.Signature()) return;
-            _indicators = state;
-            RenderAndPaint();
+            bool changed = state.Signature() != _indicators.Signature();
+            if (changed) _indicators = state;
+            string clock = ClockText(_applied);
+            if (clock != _clockText)
+            {
+                _clockText = clock;
+                changed = true;
+            }
+            if (changed) RenderAndPaint();
         }
 
         private void UpdateHoverFromCursor()
@@ -551,13 +669,13 @@ namespace TaskEdit.UI
 
         private void BuildMenu()
         {
-            _menu.Items.Add("Settings…", null, delegate { _host.ShowSettings(); });
-            _menu.Items.Add("Pin an app…", null, delegate { PinAnApp(); });
-            _menu.Items.Add("Run the self-test", null, delegate { _host.RunSelfTestInteractive(); });
+            _menu.Items.Add("الإعدادات…", null, delegate { _host.ShowSettings(); });
+            _menu.Items.Add("تثبيت تطبيق…", null, delegate { PinAnApp(); });
+            _menu.Items.Add("تشغيل الاختبار الذاتي", null, delegate { _host.RunSelfTestInteractive(); });
             _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add("Bring back the Windows taskbar", null, delegate { _host.RestoreWindowsTaskbar(); });
+            _menu.Items.Add("إرجاع شريط مهام ويندوز", null, delegate { _host.RestoreWindowsTaskbar(); });
             _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add("Exit Task Edit", null, delegate { _host.Exit(); });
+            _menu.Items.Add("إغلاق البرنامج", null, delegate { _host.Exit(); });
         }
 
         public void ShowBarMenu(Point screenPoint)
@@ -569,8 +687,8 @@ namespace TaskEdit.UI
         {
             using (var dialog = new OpenFileDialog())
             {
-                dialog.Title = "Pin an app to the bar";
-                dialog.Filter = "Programs (*.exe)|*.exe|Shortcuts (*.lnk)|*.lnk|All files (*.*)|*.*";
+                dialog.Title = "تثبيت تطبيق على الشريط";
+                dialog.Filter = "البرامج (*.exe)|*.exe|الاختصارات (*.lnk)|*.lnk|كل الملفات (*.*)|*.*";
                 if (dialog.ShowDialog() != DialogResult.OK) return;
                 var pinned = _host.Settings.Current.Pinned;
                 if (!pinned.Contains(dialog.FileName)) pinned.Add(dialog.FileName);

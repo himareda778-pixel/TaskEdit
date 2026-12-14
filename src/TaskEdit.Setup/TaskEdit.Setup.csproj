@@ -10,9 +10,9 @@
     <RootNamespace>TaskEdit.Setup</RootNamespace>
     <ApplicationIcon>..\..\taskedit.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>$(AppVersion)</Version>
+    <FileVersion>$(AppVersion).0</FileVersion>
+    <AssemblyVersion>$(AppVersion).0</AssemblyVersion>
     <Product>Task Edit</Product>
     <Company>Ibrahim Reda</Company>
     <PayloadDir Condition="'$(PayloadDir)' == ''">..\TaskEdit\bin\Release\net472</PayloadDir>

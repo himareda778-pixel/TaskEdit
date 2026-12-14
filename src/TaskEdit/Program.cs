@@ -87,8 +87,8 @@ namespace TaskEdit
                 {
                     Log.Error("startup failed", ex);
                     SystemStateGuard.RestoreNow("startup failed");
-                    MessageBox.Show("Task Edit could not start: " + ex.Message + Environment.NewLine +
-                        "The log is in " + Log.Directory, "Task Edit", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("تعذّر تشغيل البرنامج: " + ex.Message + Environment.NewLine +
+                        "السجلات في " + Log.Directory, "Task Edit", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return 2;
                 }
                 finally

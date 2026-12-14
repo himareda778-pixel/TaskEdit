@@ -16,6 +16,12 @@ namespace TaskEdit.Render
         public Func<PlacedItem, Bitmap> IconFor;
         public int HoveredIndex = -1;
         public IndicatorState Indicators;
+        public string ClockText = "";
+        public int ClockSize = 14;
+        /// <summary>0..1 per item, used for the appear animation. Null means fully shown.</summary>
+        public Func<PlacedItem, double> ItemProgress;
+        /// <summary>0..1 for the hover highlight, so it fades instead of jumping.</summary>
+        public double HoverProgress = 1.0;
     }
 
     /// <summary>
@@ -47,8 +53,19 @@ namespace TaskEdit.Render
                 {
                     var item = layout.Items[i];
                     var rect = ToLocal(item.Rect, layout);
-                    if (i == state.HoveredIndex) DrawHover(g, rect, radius);
-                    DrawItem(g, state, item, rect);
+                    if (i == state.HoveredIndex) DrawHover(g, rect, radius, state.HoverProgress);
+                    double progress = state.ItemProgress == null ? 1.0 : state.ItemProgress(item);
+                    if (progress >= 0.999)
+                    {
+                        DrawItem(g, state, item, rect);
+                    }
+                    else if (progress > 0.01)
+                    {
+                        int grownW = Math.Max(1, (int)(rect.Width * (0.82 + 0.18 * progress)));
+                        int grownH = Math.Max(1, (int)(rect.Height * (0.82 + 0.18 * progress)));
+                        var grown = new Rectangle(rect.X + (rect.Width - grownW) / 2, rect.Y + (rect.Height - grownH) / 2, grownW, grownH);
+                        DrawItem(g, state, item, grown, (float)progress);
+                    }
                 }
             }
             return bmp;
@@ -70,23 +87,28 @@ namespace TaskEdit.Render
                 g.DrawPath(pen, path);
         }
 
-        private static void DrawHover(Graphics g, Rectangle rect, int radius)
+        private static void DrawHover(Graphics g, Rectangle rect, int radius, double progress)
         {
             var inner = rect;
             inner.Inflate(2, 2);
+            int alpha = (int)(38 * Math.Max(0.0, Math.Min(1.0, progress)));
+            if (alpha <= 0) return;
             using (var path = IconLoader.Round(inner, Math.Max(2, radius - 2)))
-            using (var brush = new SolidBrush(Color.FromArgb(38, 255, 255, 255)))
+            using (var brush = new SolidBrush(Color.FromArgb(alpha, 255, 255, 255)))
                 g.FillPath(brush, path);
         }
 
-        private static void DrawItem(Graphics g, BarRenderState state, PlacedItem item, Rectangle rect)
+        private static void DrawItem(Graphics g, BarRenderState state, PlacedItem item, Rectangle rect, float alpha = 1f)
         {
             int icon = state.Layout.IconSize;
             var iconRect = new Rectangle(rect.X + (rect.Width - icon) / 2, rect.Y + (rect.Height - icon) / 2, icon, icon);
-            var glyph = state.Glyph;
+            var glyph = alpha >= 0.999f ? state.Glyph : Color.FromArgb((int)(state.Glyph.A * alpha), state.Glyph.R, state.Glyph.G, state.Glyph.B);
 
             switch (item.Kind)
             {
+                case BarItemKind.Clock:
+                    DrawClock(g, rect, glyph, state.ClockText, state.ClockSize);
+                    break;
                 case BarItemKind.Start:
                     DrawStart(g, iconRect, glyph);
                     break;
@@ -120,6 +142,15 @@ namespace TaskEdit.Render
                 using (var brush = new SolidBrush(Color.FromArgb(220, glyph)))
                     g.FillEllipse(brush, rect.X + rect.Width / 2 - dot / 2, rect.Bottom - dot - 2, dot, dot);
             }
+        }
+
+        private static void DrawClock(Graphics g, Rectangle rect, Color color, string text, int size)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            using (var font = new Font("Segoe UI", Math.Max(8, size), FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var brush = new SolidBrush(color))
+            using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                g.DrawString(text, font, brush, new RectangleF(rect.X, rect.Y, rect.Width, rect.Height), format);
         }
 
         private static void DrawStart(Graphics g, Rectangle r, Color color)

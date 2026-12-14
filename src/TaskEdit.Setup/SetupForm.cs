@@ -17,17 +17,19 @@ namespace TaskEdit.Setup
 
         public SetupForm()
         {
-            Text = "Task Edit " + Payload.Version;
+            Text = "Task Edit " + Payload.Version + " — إبراهيم رضا";
             Width = 620;
             Height = 520;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            RightToLeft = RightToLeft.Yes;
+            RightToLeftLayout = true;
 
             var title = new Label
             {
-                Text = "Task Edit",
+                Text = "Task Edit — إبراهيم رضا",
                 Font = new Font("Segoe UI", 16f, FontStyle.Bold),
                 Left = 20,
                 Top = 16,
@@ -35,7 +37,7 @@ namespace TaskEdit.Setup
             };
             var subtitle = new Label
             {
-                Text = "A taskbar of your own: one centred bar for Start, search, pinned and open apps, and a capsule on the right for the live indicators.",
+                Text = "شريط مهام من إعدادك: قسم في وسط الشاشة فيه زر ويندوز والبحث والتطبيقات المثبتة والمفتوحة، وقسم على اليمين فيه الشبكة والصوت والإشعارات والساعة.",
                 Left = 22,
                 Top = 54,
                 Width = 570,
@@ -47,32 +49,32 @@ namespace TaskEdit.Setup
             _state.Height = 60;
             _state.Text = Installer.Describe();
 
-            _startWithWindows.Text = "Start Task Edit when Windows starts";
+            _startWithWindows.Text = "تشغيل البرنامج مع بداية ويندوز";
             _startWithWindows.Checked = true;
             _startWithWindows.Left = 22;
             _startWithWindows.Top = 166;
             _startWithWindows.Width = 400;
 
-            _launchNow.Text = "Open Task Edit after installing";
+            _launchNow.Text = "فتح البرنامج بعد التثبيت";
             _launchNow.Checked = true;
             _launchNow.Left = 22;
             _launchNow.Top = 190;
             _launchNow.Width = 400;
 
-            _install.Text = Installer.IsInstalled() ? "Install this version over it" : "Install";
+            _install.Text = Installer.IsInstalled() ? "تثبيت هذا الإصدار مكان الموجود" : "تثبيت";
             _install.Left = 22;
             _install.Top = 220;
             _install.Width = 200;
             _install.Height = 34;
             _install.Click += delegate { DoInstall(); };
 
-            _deleteData.Text = "When removing: also delete my settings and logs";
+            _deleteData.Text = "عند الإزالة: احذف إعداداتي وسجلاتي أيضًا";
             _deleteData.Checked = false;
             _deleteData.Left = 22;
             _deleteData.Top = 268;
             _deleteData.Width = 400;
 
-            _uninstall.Text = "Remove Task Edit";
+            _uninstall.Text = "إزالة البرنامج";
             _uninstall.Left = 22;
             _uninstall.Top = 292;
             _uninstall.Width = 200;
@@ -87,8 +89,7 @@ namespace TaskEdit.Setup
             _log.ReadOnly = true;
             _log.ScrollBars = ScrollBars.Vertical;
             _log.Font = new Font("Consolas", 8.5f);
-            _log.Text = "Nothing has been changed yet." + Environment.NewLine +
-                        "The installer only writes to your own account: no administrator password, and your settings and logs are kept unless you tick the box above.";
+            _log.Text = "" + Environment.NewLine + "لم يتم تغيير أي شيء حتى الآن." + Environment.NewLine + "المثبّت يكتب في حسابك فقط: من غير كلمة مرور مدير، وإعداداتك وسجلاتك بتفضل محفوظة إلا لو علّمت على الخيار اللي فوق.";
 
             Controls.Add(title);
             Controls.Add(subtitle);
@@ -110,7 +111,7 @@ namespace TaskEdit.Setup
                 var result = Installer.Install(_startWithWindows.Checked, _launchNow.Checked);
                 Report(result);
                 _state.Text = Installer.Describe();
-                _install.Text = Installer.IsInstalled() ? "Install this version over it" : "Install";
+                _install.Text = Installer.IsInstalled() ? "تثبيت هذا الإصدار مكان الموجود" : "تثبيت";
             }
             finally
             {
@@ -122,8 +123,8 @@ namespace TaskEdit.Setup
         private void DoUninstall()
         {
             string question = _deleteData.Checked
-                ? "Remove Task Edit and delete your settings and logs?"
-                : "Remove Task Edit and keep your settings and logs?";
+                ? "إزالة البرنامج وحذف الإعدادات والسجلات؟"
+                : "إزالة البرنامج مع الاحتفاظ بالإعدادات والسجلات؟";
             if (MessageBox.Show(question, "Task Edit", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Cursor = Cursors.WaitCursor;
             _uninstall.Enabled = false;

@@ -105,13 +105,13 @@ namespace TaskEdit.Setup
 
                 result.Ok = File.Exists(AppPath);
                 result.Summary = result.Ok
-                    ? "Task Edit " + Payload.Version + " is installed in " + InstallDir
-                    : "the app file is missing after the copy";
+                    ? "تم تثبيت Task Edit " + Payload.Version + " في " + InstallDir
+                    : "ملف البرنامج مش موجود بعد النسخ";
             }
             catch (Exception ex)
             {
                 result.Ok = false;
-                result.Summary = "install failed: " + ex.GetType().Name + ": " + ex.Message;
+                result.Summary = "فشل التثبيت: " + ex.GetType().Name + ": " + ex.Message;
             }
             return result;
         }
@@ -151,21 +151,21 @@ namespace TaskEdit.Setup
                     if (Directory.Exists(UserDataDir))
                     {
                         Directory.Delete(UserDataDir, true);
-                        result.Steps.Add("deleted your settings and logs because you ticked that box: " + UserDataDir);
+                        result.Steps.Add("تم حذف الإعدادات والسجلات لأنك علّمت على الخيار: " + UserDataDir);
                     }
                 }
                 else
                 {
-                    result.Steps.Add("kept your settings and logs in " + UserDataDir);
+                    result.Steps.Add("تم الاحتفاظ بإعداداتك وسجلاتك في " + UserDataDir);
                 }
 
                 result.Ok = !File.Exists(AppPath);
-                result.Summary = result.Ok ? "Task Edit was removed" : "some files are still in " + InstallDir;
+                result.Summary = result.Ok ? "تمت إزالة البرنامج" : "ما زالت بعض الملفات في " + InstallDir;
             }
             catch (Exception ex)
             {
                 result.Ok = false;
-                result.Summary = "uninstall failed: " + ex.GetType().Name + ": " + ex.Message;
+                result.Summary = "فشلت الإزالة: " + ex.GetType().Name + ": " + ex.Message;
             }
             return result;
         }
@@ -244,11 +244,11 @@ namespace TaskEdit.Setup
         public static string Describe()
         {
             var sb = new StringBuilder();
-            sb.AppendLine("Install folder: " + InstallDir);
-            sb.AppendLine("Settings and logs: " + UserDataDir);
-            sb.AppendLine("Version in this installer: " + Payload.Version);
+            sb.AppendLine("مجلد التثبيت: " + InstallDir);
+            sb.AppendLine("الإعدادات والسجلات: " + UserDataDir);
+            sb.AppendLine("إصدار هذا المثبّت: " + Payload.Version);
             var installed = InstalledVersion();
-            sb.AppendLine(installed == null ? "Currently installed: no" : "Currently installed: " + installed);
+            sb.AppendLine(installed == null ? "المثبّت حاليًا: لا" : "المثبّت حاليًا: " + installed);
             return sb.ToString();
         }
     }

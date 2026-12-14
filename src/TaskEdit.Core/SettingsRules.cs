@@ -19,7 +19,7 @@ namespace TaskEdit.Core
             public bool AnyAdjustment => Adjustments.Count > 0;
             public string Summary()
             {
-                if (Adjustments.Count == 0) return "all settings applied as asked";
+                if (Adjustments.Count == 0) return "كل الإعدادات اتنفذت زي ما هي";
                 var parts = new List<string>();
                 foreach (var a in Adjustments) parts.Add(a.ToString());
                 return string.Join("; ", parts);
@@ -82,6 +82,13 @@ namespace TaskEdit.Core
             if (!string.Equals(a.Align, "Start", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(a.Align, "End", StringComparison.OrdinalIgnoreCase))
                 a.Align = "Center";
+
+            if (!string.Equals(a.LayoutMode, "split", StringComparison.OrdinalIgnoreCase)) a.LayoutMode = "dock";
+            else a.LayoutMode = "split";
+            var clockRange = CapabilityRanges.ClockSize(caps, a.Height);
+            int clockSize = clockRange.Clamp(a.ClockSize);
+            if (clockSize != a.ClockSize) r.Adjustments.Add(new Adjustment { Setting = "ClockSize", Requested = a.ClockSize, Applied = clockSize, Reason = clockRange.Why });
+            a.ClockSize = clockSize;
 
             if (a.Pinned == null) a.Pinned = new List<string>();
             return r;

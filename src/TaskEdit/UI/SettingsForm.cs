@@ -27,19 +27,22 @@ namespace TaskEdit.UI
         public SettingsForm(AppHost host)
         {
             _host = host;
-            Text = "Task Edit";
+            Text = "Task Edit — إبراهيم رضا";
             Width = 760;
             Height = 700;
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
             Icon = host.LoadIcon();
             MinimumSize = new Size(620, 520);
+            RightToLeft = RightToLeft.Yes;
+            RightToLeftLayout = true;
 
             _tabs.Dock = DockStyle.Fill;
             _tabs.TabPages.Add(BuildLookPage());
             _tabs.TabPages.Add(BuildElementsPage());
             _tabs.TabPages.Add(BuildSystemPage());
             _tabs.TabPages.Add(BuildStatusPage());
+            _tabs.TabPages.Add(BuildAboutPage());
             Controls.Add(_tabs);
 
             _statusTimer.Interval = 1000;
@@ -52,7 +55,7 @@ namespace TaskEdit.UI
 
         private TabPage BuildLookPage()
         {
-            var page = new TabPage("Appearance");
+            var page = new TabPage("المظهر");
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var flow = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(8) };
 
@@ -62,7 +65,7 @@ namespace TaskEdit.UI
             _preview.BorderStyle = BorderStyle.FixedSingle;
             _previewNote.AutoSize = true;
             _previewNote.ForeColor = Color.DimGray;
-            _previewNote.Text = "preview: the same renderer and the same layout as the bar, scaled to fit";
+            _previewNote.Text = "معاينة: نفس محرك الرسم ونفس التخطيط المستخدم في الشريط، مصغّرة لتناسب النافذة";
             flow.Controls.Add(_preview);
             flow.Controls.Add(_previewNote);
 
@@ -76,49 +79,49 @@ namespace TaskEdit.UI
             var edgeRange = CapabilityRanges.EdgeMargin(caps);
             var widthRange = CapabilityRanges.Width(caps, look.EdgeMargin);
 
-            flow.Controls.Add(Slider("Bar height", heightRange, look.Height, v =>
+            flow.Controls.Add(Slider("ارتفاع الشريط", heightRange, look.Height, v =>
             {
                 _host.Settings.Current.Height = v;
                 _host.SettingsChanged("height changed");
-            }, "px"));
-            flow.Controls.Add(Slider("Icon size", iconRange, look.IconSize, v =>
+            }, "بكسل"));
+            flow.Controls.Add(Slider("حجم الأيقونات", iconRange, look.IconSize, v =>
             {
                 _host.Settings.Current.IconSize = v;
                 _host.SettingsChanged("icon size changed");
-            }, "px"));
-            flow.Controls.Add(Slider("Icon spacing", gapRange, look.IconGap, v =>
+            }, "بكسل"));
+            flow.Controls.Add(Slider("المسافة بين الأيقونات", gapRange, look.IconGap, v =>
             {
                 _host.Settings.Current.IconGap = v;
                 _host.SettingsChanged("spacing changed");
-            }, "px"));
-            flow.Controls.Add(Slider("Corner roundness", radiusRange, look.CornerRadius, v =>
+            }, "بكسل"));
+            flow.Controls.Add(Slider("استدارة الحواف", radiusRange, look.CornerRadius, v =>
             {
                 _host.Settings.Current.CornerRadius = v;
                 _host.SettingsChanged("corner radius changed");
-            }, "px"));
-            flow.Controls.Add(Slider("Inner padding", padRange, look.Padding, v =>
+            }, "بكسل"));
+            flow.Controls.Add(Slider("الحشو الداخلي", padRange, look.Padding, v =>
             {
                 _host.Settings.Current.Padding = v;
                 _host.SettingsChanged("padding changed");
-            }, "px"));
-            flow.Controls.Add(Slider("Distance from the screen edge", edgeRange, look.EdgeMargin, v =>
+            }, "بكسل"));
+            flow.Controls.Add(Slider("المسافة من حافة الشاشة", edgeRange, look.EdgeMargin, v =>
             {
                 _host.Settings.Current.EdgeMargin = v;
                 _host.SettingsChanged("edge margin changed");
-            }, "px"));
-            flow.Controls.Add(Slider("Bar width (0 = fit the content)", widthRange, look.Width, v =>
+            }, "بكسل"));
+            flow.Controls.Add(Slider("عرض الشريط (0 = على قد المحتوى)", widthRange, look.Width, v =>
             {
                 _host.Settings.Current.Width = v;
                 _host.SettingsChanged("width changed");
-            }, "px"));
-            flow.Controls.Add(Slider("Transparency", CapabilityRanges.Opacity(), look.Opacity, v =>
+            }, "بكسل"));
+            flow.Controls.Add(Slider("مستوى التعتيم", CapabilityRanges.Opacity(), look.Opacity, v =>
             {
                 _host.Settings.Current.Opacity = v;
                 _host.SettingsChanged("opacity changed");
-            }, "% opaque"));
+            }, "% تعتيم"));
 
             var colorRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-            colorRow.Controls.Add(new Label { Text = "Bar colour", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
+            colorRow.Controls.Add(new Label { Text = "لون الشريط", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
             var colorBox = new TextBox { Text = look.Color, Width = 90 };
             var swatch = new Panel { Width = 32, Height = 22, BackColor = ParseColor(look.Color), BorderStyle = BorderStyle.FixedSingle };
             colorBox.TextChanged += delegate
@@ -130,15 +133,15 @@ namespace TaskEdit.UI
             };
             colorRow.Controls.Add(colorBox);
             colorRow.Controls.Add(swatch);
-            colorRow.Controls.Add(new Label { Text = "  (type a hex colour, e.g. #15171E)", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 6, 0, 0) });
+            colorRow.Controls.Add(new Label { Text = "  (اكتب اللون بصيغة هيكس، مثال #15171E)", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 6, 0, 0) });
             flow.Controls.Add(colorRow);
 
-            flow.Controls.Add(Check("Blur behind the bar", string.Equals(look.Effect, "Blur", StringComparison.OrdinalIgnoreCase),
+            flow.Controls.Add(Check("تمويه خلف الشريط", string.Equals(look.Effect, "Blur", StringComparison.OrdinalIgnoreCase),
                 v =>
                 {
                     _host.Settings.Current.Effect = v ? "Blur" : "Solid";
                     _host.SettingsChanged("effect changed");
-                }, caps.BlurSupported, caps.BlurSupported ? "measured: " + caps.BlurNote : "not available on this machine: " + caps.BlurNote));
+                }, caps.BlurSupported, caps.BlurSupported ? "مقيس: " + caps.BlurNote : "غير متاح على هذا الجهاز: " + caps.BlurNote));
 
             scroll.Controls.Add(flow);
             page.Controls.Add(scroll);
@@ -155,19 +158,40 @@ namespace TaskEdit.UI
 
         private TabPage BuildElementsPage()
         {
-            var page = new TabPage("Elements");
+            var page = new TabPage("العناصر");
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var flow = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(8) };
             var look = _host.Settings.Current;
 
-            flow.Controls.Add(Section("In the centre bar"));
-            flow.Controls.Add(Check("Windows button", look.ShowStart, v => { _host.Settings.Current.ShowStart = v; _host.SettingsChanged("start button toggled"); }));
-            flow.Controls.Add(Check("Search", look.ShowSearch, v => { _host.Settings.Current.ShowSearch = v; _host.SettingsChanged("search button toggled"); }));
-            flow.Controls.Add(Check("Pinned apps", look.ShowPinned, v => { _host.Settings.Current.ShowPinned = v; _host.SettingsChanged("pinned group toggled"); }));
-            flow.Controls.Add(Check("Open apps", look.ShowRunning, v => { _host.Settings.Current.ShowRunning = v; _host.SettingsChanged("running group toggled"); }));
+            var modeRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
+            modeRow.Controls.Add(new Label { Text = "شكل الشريط", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
+            var mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 320 };
+            mode.Items.Add("شريط واحد: قسم في النص وقسم على اليمين");
+            mode.Items.Add("قسمان بفاصل: النص في وسط الشاشة، واليمين على قد الساعة");
+            mode.SelectedIndex = string.Equals(look.LayoutMode, "split", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            mode.SelectedIndexChanged += delegate
+            {
+                if (_building) return;
+                _host.Settings.Current.LayoutMode = mode.SelectedIndex == 1 ? "split" : "dock";
+                _host.SettingsChanged("layout mode changed");
+                Rebuild();
+            };
+            modeRow.Controls.Add(mode);
+            flow.Controls.Add(modeRow);
+
+            flow.Controls.Add(Check("إظهار الساعة في القسم الأيمن", look.ShowClock,
+                v => { _host.Settings.Current.ShowClock = v; _host.SettingsChanged("clock toggled"); Rebuild(); }));
+            flow.Controls.Add(Slider("حجم الساعة", CapabilityRanges.ClockSize(_host.Capabilities, look.Height), look.ClockSize,
+                v => { _host.Settings.Current.ClockSize = v; _host.SettingsChanged("clock size changed"); }, "بكسل"));
+
+            flow.Controls.Add(Section("في القسم الأوسط"));
+            flow.Controls.Add(Check("زر ويندوز", look.ShowStart, v => { _host.Settings.Current.ShowStart = v; _host.SettingsChanged("start button toggled"); }));
+            flow.Controls.Add(Check("البحث", look.ShowSearch, v => { _host.Settings.Current.ShowSearch = v; _host.SettingsChanged("search button toggled"); }));
+            flow.Controls.Add(Check("التطبيقات المثبتة", look.ShowPinned, v => { _host.Settings.Current.ShowPinned = v; _host.SettingsChanged("pinned group toggled"); }));
+            flow.Controls.Add(Check("التطبيقات المفتوحة", look.ShowRunning, v => { _host.Settings.Current.ShowRunning = v; _host.SettingsChanged("running group toggled"); }));
 
             var orderRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-            orderRow.Controls.Add(new Label { Text = "Order", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
+            orderRow.Controls.Add(new Label { Text = "الترتيب", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
             var orderBox = new TextBox { Text = look.Order, Width = 320 };
             orderBox.TextChanged += delegate
             {
@@ -176,11 +200,11 @@ namespace TaskEdit.UI
                 _host.SettingsChanged("element order changed");
             };
             orderRow.Controls.Add(orderBox);
-            orderRow.Controls.Add(new Label { Text = "  e.g. start,search,pinned,running", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 6, 0, 0) });
+            orderRow.Controls.Add(new Label { Text = "  مثال: start,search,pinned,running", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 6, 0, 0) });
             flow.Controls.Add(orderRow);
 
             var alignRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-            alignRow.Controls.Add(new Label { Text = "Alignment", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
+            alignRow.Controls.Add(new Label { Text = "المحاذاة", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
             var align = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
             align.Items.AddRange(new object[] { "Center", "Start", "End" });
             align.SelectedItem = look.Align;
@@ -193,19 +217,19 @@ namespace TaskEdit.UI
             alignRow.Controls.Add(align);
             flow.Controls.Add(alignRow);
 
-            flow.Controls.Add(Section("In the right capsule"));
-            flow.Controls.Add(Check("Show the capsule", look.ShowCapsule, v => { _host.Settings.Current.ShowCapsule = v; _host.SettingsChanged("capsule toggled"); }));
-            flow.Controls.Add(Check("Network", look.ShowNetwork, v => { _host.Settings.Current.ShowNetwork = v; _host.SettingsChanged("network indicator toggled"); }));
-            flow.Controls.Add(Check("Volume", look.ShowVolume, v => { _host.Settings.Current.ShowVolume = v; _host.SettingsChanged("volume indicator toggled"); }));
-            flow.Controls.Add(Check("Notifications", look.ShowNotifications, v => { _host.Settings.Current.ShowNotifications = v; _host.SettingsChanged("notifications button toggled"); }));
-            flow.Controls.Add(Check("Tray settings shortcut", look.ShowTraySettings, v => { _host.Settings.Current.ShowTraySettings = v; _host.SettingsChanged("tray shortcut toggled"); }));
+            flow.Controls.Add(Section("في القسم الأيمن"));
+            flow.Controls.Add(Check("إظهار القسم الأيمن", look.ShowCapsule, v => { _host.Settings.Current.ShowCapsule = v; _host.SettingsChanged("capsule toggled"); }));
+            flow.Controls.Add(Check("الشبكة", look.ShowNetwork, v => { _host.Settings.Current.ShowNetwork = v; _host.SettingsChanged("network indicator toggled"); }));
+            flow.Controls.Add(Check("الصوت", look.ShowVolume, v => { _host.Settings.Current.ShowVolume = v; _host.SettingsChanged("volume indicator toggled"); }));
+            flow.Controls.Add(Check("الإشعارات", look.ShowNotifications, v => { _host.Settings.Current.ShowNotifications = v; _host.SettingsChanged("notifications button toggled"); }));
+            flow.Controls.Add(Check("اختصار إعدادات أيقونات التراي", look.ShowTraySettings, v => { _host.Settings.Current.ShowTraySettings = v; _host.SettingsChanged("tray shortcut toggled"); }));
             flow.Controls.Add(new Label
             {
                 AutoSize = true,
                 MaximumSize = new Size(660, 0),
                 ForeColor = Color.DimGray,
-                Text = "Windows does not let a program put other programs' tray icons in its own window; the icons belong to Explorer. " +
-                       "The capsule therefore shows its own live network and volume readings, and the tray shortcut opens the Windows page where those icons are chosen."
+                Text = "ويندوز لا يسمح لأي برنامج أن ينقل أيقونات التراي الخاصة بالبرامج الأخرى إلى نافذته، فهي ملك مستكشف الملفات. " +
+                       "لذلك يعرض القسم الأيمن قراءات مباشرة للشبكة والصوت، وزر إعدادات التراي يفتح صفحة ويندوز التي تُختار منها تلك الأيقونات."
             });
 
             scroll.Controls.Add(flow);
@@ -217,28 +241,28 @@ namespace TaskEdit.UI
 
         private TabPage BuildSystemPage()
         {
-            var page = new TabPage("System");
+            var page = new TabPage("النظام");
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var flow = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(8) };
             var look = _host.Settings.Current;
 
-            flow.Controls.Add(Check("Hide the Windows taskbar while Task Edit runs", look.HideWindowsTaskbar,
+            flow.Controls.Add(Check("إخفاء شريط مهام ويندوز أثناء تشغيل البرنامج", look.HideWindowsTaskbar,
                 v => { _host.Settings.Current.HideWindowsTaskbar = v; _host.SettingsChanged("taskbar visibility changed"); }));
-            flow.Controls.Add(Check("Keep the bar above other windows", look.TopMost,
+            flow.Controls.Add(Check("إبقاء الشريط فوق باقي النوافذ", look.TopMost,
                 v => { _host.Settings.Current.TopMost = v; _host.SettingsChanged("topmost changed"); }));
 
             var autoState = Autostart.Status();
-            flow.Controls.Add(Check("Start with Windows", autoState.Enabled, v =>
+            flow.Controls.Add(Check("التشغيل مع بداية ويندوز", autoState.Enabled, v =>
             {
                 var result = v ? Autostart.Enable() : Autostart.Disable();
                 _host.Settings.Current.AutoStart = Autostart.Status().Enabled;
                 SettingLedger.Record("AutoStart", "schtasks /Create or HKCU Run", result.Ok, result.Note);
                 _host.SaveSettings("autostart changed");
                 RefreshStatus();
-            }, true, "measured now: " + autoState));
+            }, true, "مقيس الآن: " + autoState));
 
             var monitorRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-            monitorRow.Controls.Add(new Label { Text = "Screen", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
+            monitorRow.Controls.Add(new Label { Text = "الشاشة", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
             var monitor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 320 };
             for (int i = 0; i < Screen.AllScreens.Length; i++)
             {
@@ -256,7 +280,7 @@ namespace TaskEdit.UI
             monitorRow.Controls.Add(monitor);
             flow.Controls.Add(monitorRow);
 
-            flow.Controls.Add(Section("Profiles"));
+            flow.Controls.Add(Section("ملفات الإعدادات"));
             var profileRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
             var profile = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
             foreach (var key in _host.Settings.Profiles.Keys) profile.Items.Add(key);
@@ -271,10 +295,10 @@ namespace TaskEdit.UI
             };
             profileRow.Controls.Add(profile);
 
-            var saveAs = new Button { Text = "Save as\u2026", AutoSize = true };
+            var saveAs = new Button { Text = "حفظ باسم\u2026", AutoSize = true };
             saveAs.Click += delegate
             {
-                var name = Prompt.Show("Name for this profile", "Profile", _host.Settings.ActiveProfile + " copy");
+                var name = Prompt.Show("اسم الملف", "ملف الإعدادات", _host.Settings.ActiveProfile + " copy");
                 if (string.IsNullOrWhiteSpace(name)) return;
                 _host.Settings.Profiles[name] = _host.Settings.Current.Clone();
                 _host.Settings.ActiveProfile = name;
@@ -283,7 +307,7 @@ namespace TaskEdit.UI
             };
             profileRow.Controls.Add(saveAs);
 
-            var delete = new Button { Text = "Delete", AutoSize = true };
+            var delete = new Button { Text = "حذف", AutoSize = true };
             delete.Click += delegate
             {
                 if (_host.Settings.Profiles.Count <= 1) return;
@@ -295,10 +319,10 @@ namespace TaskEdit.UI
             };
             profileRow.Controls.Add(delete);
 
-            var reset = new Button { Text = "Reset this profile", AutoSize = true };
+            var reset = new Button { Text = "إعادة ضبط هذا الملف", AutoSize = true };
             reset.Click += delegate
             {
-                if (MessageBox.Show("Put every look setting back to its default?", "Task Edit", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                if (MessageBox.Show("ترجع كل إعدادات الشكل إلى الافتراضي؟", "Task Edit", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 _host.Settings.Profiles[_host.Settings.ActiveProfile] = new BarSettings();
                 _host.SaveSettings("profile reset");
                 _host.SettingsChanged("profile reset");
@@ -307,26 +331,26 @@ namespace TaskEdit.UI
             profileRow.Controls.Add(reset);
             flow.Controls.Add(profileRow);
 
-            flow.Controls.Add(Section("Tools"));
+            flow.Controls.Add(Section("أدوات"));
             var toolsRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-            var selfTest = new Button { Text = "Run the self-test", AutoSize = true };
+            var selfTest = new Button { Text = "تشغيل الاختبار الذاتي", AutoSize = true };
             selfTest.Click += delegate { _host.RunSelfTestInteractive(); };
             toolsRow.Controls.Add(selfTest);
 
-            var restore = new Button { Text = "Bring the Windows taskbar back", AutoSize = true };
+            var restore = new Button { Text = "إرجاع شريط مهام ويندوز", AutoSize = true };
             restore.Click += delegate { _host.RestoreWindowsTaskbar(); Rebuild(); };
             toolsRow.Controls.Add(restore);
 
-            var openLog = new Button { Text = "Open the log folder", AutoSize = true };
+            var openLog = new Button { Text = "فتح مجلد السجلات", AutoSize = true };
             openLog.Click += delegate { ShellActions.OpenUri(Log.Directory); };
             toolsRow.Controls.Add(openLog);
 
-            var openSettings = new Button { Text = "Open the settings folder", AutoSize = true };
+            var openSettings = new Button { Text = "فتح مجلد الإعدادات", AutoSize = true };
             openSettings.Click += delegate { ShellActions.OpenUri(System.IO.Path.GetDirectoryName(_host.SettingsPath)); };
             toolsRow.Controls.Add(openSettings);
             flow.Controls.Add(toolsRow);
 
-            var exit = new Button { Text = "Exit Task Edit", AutoSize = true };
+            var exit = new Button { Text = "إغلاق البرنامج", AutoSize = true };
             exit.Click += delegate { _host.Exit(); };
             flow.Controls.Add(exit);
 
@@ -339,7 +363,7 @@ namespace TaskEdit.UI
 
         private TabPage BuildStatusPage()
         {
-            var page = new TabPage("Status");
+            var page = new TabPage("الحالة");
             _statusBox.Multiline = true;
             _statusBox.ReadOnly = true;
             _statusBox.ScrollBars = ScrollBars.Both;
@@ -348,6 +372,35 @@ namespace TaskEdit.UI
             _statusBox.Font = new Font("Consolas", 9f);
             page.Controls.Add(_statusBox);
             RefreshStatus();
+            return page;
+        }
+
+        private TabPage BuildAboutPage()
+        {
+            var page = new TabPage("عن البرنامج");
+            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(20) };
+            flow.Controls.Add(new Label { Text = "Task Edit", Font = new Font("Segoe UI", 20f, FontStyle.Bold), AutoSize = true });
+            flow.Controls.Add(new Label { Text = "برنامج: إبراهيم رضا", Font = new Font("Segoe UI", 12f, FontStyle.Bold), AutoSize = true, Padding = new Padding(0, 4, 0, 12) });
+            flow.Controls.Add(new Label { Text = "الإصدار " + typeof(SettingsForm).Assembly.GetName().Version, AutoSize = true });
+            flow.Controls.Add(new Label
+            {
+                Text = "شريط مهام بديل لويندوز 10: قسم في وسط الشاشة فيه زر ويندوز والبحث والتطبيقات المثبتة والمفتوحة، " +
+                       "وقسم على اليمين فيه الشبكة والصوت والإشعارات والساعة.",
+                AutoSize = true,
+                MaximumSize = new Size(640, 0),
+                Padding = new Padding(0, 12, 0, 12)
+            });
+            flow.Controls.Add(new Label
+            {
+                Text = "كل إعداد في البرنامج مربوط بنداء حقيقي من ويندوز، والنتيجة تُقرأ وتُعرض في تبويب الحالة. " +
+                       "الاختبار الذاتي يقيس البرنامج وهو شغّال ويكتب تقريرًا.",
+                AutoSize = true,
+                MaximumSize = new Size(640, 0),
+                Padding = new Padding(0, 0, 0, 12)
+            });
+            flow.Controls.Add(new Label { Text = "الإعدادات: " + _host.SettingsPath, AutoSize = true, ForeColor = Color.DimGray });
+            flow.Controls.Add(new Label { Text = "السجلات: " + Log.Directory, AutoSize = true, ForeColor = Color.DimGray });
+            page.Controls.Add(flow);
             return page;
         }
 
@@ -371,7 +424,7 @@ namespace TaskEdit.UI
             sb.AppendLine("autostart     : " + Autostart.Status());
             sb.AppendLine("indicators    : " + SystemIndicators.Read().Describe());
             sb.AppendLine();
-            sb.AppendLine("applied values (and what was refused):");
+            sb.AppendLine("القيم المطبقة (وما تم رفضه):");
             sb.AppendLine("  height " + applied.Applied.Height + "  icon " + applied.Applied.IconSize + "  gap " + applied.Applied.IconGap +
                           "  radius " + applied.Applied.CornerRadius + "  padding " + applied.Applied.Padding +
                           "  edge " + applied.Applied.EdgeMargin + "  width " + (applied.Applied.Width == 0 ? "auto" : applied.Applied.Width.ToString()) +
@@ -385,7 +438,7 @@ namespace TaskEdit.UI
                 sb.AppendLine("open windows  : " + _host.Bar.Running.Count + "   pinned: " + _host.Bar.Pinned.Count);
                 sb.AppendLine();
             }
-            sb.AppendLine("what was applied, and what the system said back:");
+            sb.AppendLine("ما تم تطبيقه، وما ردّ به النظام:");
             sb.AppendLine(SettingLedger.Report(40));
 
             string text = sb.ToString();
@@ -500,6 +553,7 @@ namespace TaskEdit.UI
                 _tabs.TabPages.Add(BuildElementsPage());
                 _tabs.TabPages.Add(BuildSystemPage());
                 _tabs.TabPages.Add(BuildStatusPage());
+            _tabs.TabPages.Add(BuildAboutPage());
                 _tabs.SelectedIndex = Math.Max(0, Math.Min(3, index));
                 UpdatePreview();
             }
@@ -533,8 +587,8 @@ namespace TaskEdit.UI
                 form.MinimizeBox = false;
                 var label = new Label { Text = text, Left = 12, Top = 12, Width = 340, AutoSize = false };
                 var box = new TextBox { Left = 12, Top = 38, Width = 340, Text = initial ?? "" };
-                var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 200, Top = 70, Width = 70 };
-                var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Left = 282, Top = 70, Width = 70 };
+                var ok = new Button { Text = "موافق", DialogResult = DialogResult.OK, Left = 200, Top = 70, Width = 70 };
+                var cancel = new Button { Text = "إلغاء", DialogResult = DialogResult.Cancel, Left = 282, Top = 70, Width = 70 };
                 form.Controls.Add(label);
                 form.Controls.Add(box);
                 form.Controls.Add(ok);

@@ -34,6 +34,12 @@ namespace TaskEdit.Core
         public string Order { get; set; } = "start,search,pinned,running";
         public string Align { get; set; } = "Center";
 
+        /// <summary>"dock": one centre capsule and one right capsule. "split": a centre capsule centred on the
+        /// screen, an empty gap, and a right piece sized to the clock.</summary>
+        public string LayoutMode { get; set; } = "dock";
+        public bool ShowClock { get; set; } = true;
+        public int ClockSize { get; set; } = 14;
+
         public bool HideWindowsTaskbar { get; set; } = true;
         public bool AutoStart { get; set; } = false;
         public bool TopMost { get; set; } = true;
@@ -77,6 +83,7 @@ namespace TaskEdit.Core
                 case BarItemKind.Volume: return ShowCapsule && ShowVolume;
                 case BarItemKind.Notifications: return ShowCapsule && ShowNotifications;
                 case BarItemKind.TraySettings: return ShowCapsule && ShowTraySettings;
+                case BarItemKind.Clock: return ShowClock;
                 default: return false;
             }
         }
@@ -92,7 +99,8 @@ namespace TaskEdit.Core
         Network,
         Volume,
         Notifications,
-        TraySettings
+        TraySettings,
+        Clock
     }
 
     public static class BarItemKindText
@@ -110,6 +118,7 @@ namespace TaskEdit.Core
                 case "volume": return BarItemKind.Volume;
                 case "notifications": return BarItemKind.Notifications;
                 case "traysettings": return BarItemKind.TraySettings;
+                case "clock": return BarItemKind.Clock;
                 default: return BarItemKind.None;
             }
         }
@@ -126,6 +135,7 @@ namespace TaskEdit.Core
                 case BarItemKind.Volume: return "volume";
                 case BarItemKind.Notifications: return "notifications";
                 case BarItemKind.TraySettings: return "traysettings";
+                case BarItemKind.Clock: return "clock";
                 default: return "";
             }
         }

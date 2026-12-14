@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+- New layout mode "split": the centre section is centred on the screen, the right piece is sized to the
+  measured clock text, and the space between them is real empty space (nothing is drawn there).
+- A clock in the right piece, with its own size setting; its width is measured with the real font.
+- Animations: the bar fades in at start, a new window's button grows into place, and the hover highlight
+  fades instead of jumping. The animation timer only runs while something is moving.
+- The author's name is in the program: the window title, an About tab, and the installer header.
+- All user interface text is in Modern Standard Arabic, and the windows read right to left.
+- The version now comes from `version.json` alone.
+
 ## 1.0.0
 
 First release.

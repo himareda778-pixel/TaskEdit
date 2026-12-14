@@ -46,15 +46,15 @@ namespace TaskEdit.Diagnostics
             var report = new SelfTestReport();
             Log.Info("self-test started");
 
-            Check(report, "app is running", () =>
+            Check(report, "البرنامج شغّال", () =>
             {
-                if (host == null || host.Bar == null || !host.Bar.IsHandleCreated) throw new Exception("the bar window does not exist");
+                if (host == null || host.Bar == null || !host.Bar.IsHandleCreated) throw new Exception("نافذة الشريط مش موجودة");
                 return "bar handle " + host.Bar.Handle;
             });
 
             if (host == null || host.Bar == null)
             {
-                report.Text = Finish(report, "the app is not running, so nothing could be measured");
+                report.Text = Finish(report, "البرنامج مش شغّال، فما فيش حاجة اتقاست");
                 report.ExitCode = 1;
                 return report;
             }
@@ -62,17 +62,17 @@ namespace TaskEdit.Diagnostics
             var look = host.Settings.Current;
             var caps = host.Capabilities;
 
-            Check(report, "the bar is registered with the shell and keeps its space", () =>
+            Check(report, "الشريط مسجّل عند ويندوز ومحتفظ بمكانه", () =>
             {
                 var layout = host.Bar.Layout;
-                if (layout == null) throw new Exception("no layout has been computed yet");
+                if (layout == null) throw new Exception("ما فيش تخطيط محسوب لسه");
                 Native.Native.RECT actual;
                 if (!Native.Native.GetWindowRect(host.Bar.Handle, out actual)) throw new Exception("GetWindowRect failed");
                 if (actual.Height != layout.Bar.H) throw new Exception("window height " + actual.Height + " but the layout asked for " + layout.Bar.H);
                 return "window " + actual + " matches the layout";
             });
 
-            Check(report, "height and width read back from the window match the settings", () =>
+            Check(report, "الارتفاع والعرض المقروءين من النافذة مطابقين للإعدادات", () =>
             {
                 var applied = SettingsRules.Apply(look, caps).Applied;
                 Native.Native.RECT actual;
@@ -84,7 +84,7 @@ namespace TaskEdit.Diagnostics
                 return "window " + actual.Width + "x" + actual.Height + ", bottom " + actual.Bottom;
             });
 
-            Check(report, "every numeric setting is inside the range measured on this screen", () =>
+            Check(report, "كل إعداد رقمي داخل المدى المقيس على الشاشة", () =>
             {
                 var issues = new List<string>();
                 var heightRange = CapabilityRanges.Height(caps);
@@ -97,7 +97,7 @@ namespace TaskEdit.Diagnostics
                 return "height " + heightRange + ", icon " + iconRange + ", radius " + radiusRange + " on a " + caps.ScreenWidth + "x" + caps.ScreenHeight + " screen";
             });
 
-            Check(report, "changing opacity changes the pixels on screen", () =>
+            Check(report, "تغيير التعتيم بيغيّر البكسلات على الشاشة", () =>
             {
                 int original = look.Opacity;
                 var layout = host.Bar.Layout;
@@ -126,7 +126,7 @@ namespace TaskEdit.Diagnostics
                 }
             });
 
-            Check(report, "changing the corner radius changes the corner pixels", () =>
+            Check(report, "تغيير استدارة الحواف بيغيّر بكسلات الحافة", () =>
             {
                 int original = look.CornerRadius;
                 var layout = host.Bar.Layout;
@@ -154,7 +154,7 @@ namespace TaskEdit.Diagnostics
                 }
             });
 
-            Check(report, "hiding and showing the Windows taskbar works and is put back", () =>
+            Check(report, "إخفاء وإظهار شريط مهام ويندوز بيشتغل وبيرجع زي ما كان", () =>
             {
                 bool before = RealTaskbar.IsVisible();
                 var hide = RealTaskbar.SetVisible(false);
@@ -166,7 +166,7 @@ namespace TaskEdit.Diagnostics
                 return "was " + (before ? "visible" : "hidden") + ", hid and showed again";
             });
 
-            Check(report, "the tray icon comes back after an Explorer restart", () =>
+            Check(report, "أيقونة التراي بترجع بعد إعادة تشغيل مستكشف الملفات", () =>
             {
                 uint message = Native.Native.RegisterWindowMessage("TaskbarCreated");
                 Native.Native.PostMessage(Native.Native.HWND_BROADCAST, message, IntPtr.Zero, IntPtr.Zero);
@@ -177,7 +177,7 @@ namespace TaskEdit.Diagnostics
                 throw new Exception("no re-add was recorded after the TaskbarCreated broadcast");
             });
 
-            Check(report, "open windows are found and one can be raised", () =>
+            Check(report, "النوافذ المفتوحة بتتلاقى وواحدة منها بتترفع", () =>
             {
                 var apps = RunningApps.Enumerate();
                 if (apps.Count == 0) throw new Exception("no open windows found at all");
@@ -188,7 +188,7 @@ namespace TaskEdit.Diagnostics
                 return apps.Count + " window(s) found, raised \"" + target.Title + "\"";
             });
 
-            Check(report, "pinned apps resolve to shortcuts that exist", () =>
+            Check(report, "التطبيقات المثبتة بتشاور على اختصارات موجودة", () =>
             {
                 var pinned = PinnedApps.Load(look.Pinned);
                 if (pinned.Count == 0) throw new Exception("no pinned apps found (no Windows pins and none added)");
@@ -197,7 +197,7 @@ namespace TaskEdit.Diagnostics
                 return pinned.Count + " pinned: " + pinned[0].Name;
             });
 
-            Check(report, "settings survive a write, a read and a corrupt file", () =>
+            Check(report, "الإعدادات بتفضل سليمة بعد الكتابة والقراءة وبعد ملف تالف", () =>
             {
                 var dir = Path.Combine(Path.GetTempPath(), "taskedit-selftest");
                 Directory.CreateDirectory(dir);
@@ -215,7 +215,7 @@ namespace TaskEdit.Diagnostics
                 return "round trip ok, corrupt file recovered from the backup";
             });
 
-            Check(report, "autostart can be switched on, read back and switched off", () =>
+            Check(report, "التشغيل التلقائي بيتفعّل ويتقرأ ويتقفل", () =>
             {
                 var before = Autostart.Status();
                 var on = Autostart.Enable();
@@ -228,7 +228,7 @@ namespace TaskEdit.Diagnostics
                 return "was " + before + ", enabled via " + after.Mechanism + ", then removed";
             });
 
-            Check(report, "a second copy hands over to the running one", () =>
+            Check(report, "النسخة التانية بتسلّم للنسخة الشغالة", () =>
             {
                 var exe = Application.ExecutablePath;
                 var psi = new ProcessStartInfo(exe, "");
@@ -240,7 +240,7 @@ namespace TaskEdit.Diagnostics
                 return "the second copy exited 0 instead of starting a second bar";
             });
 
-            Check(report, "blur is either applied for real or reported as unavailable", () =>
+            Check(report, "التمويه بيتطبق فعلاً أو بيتقال إنه غير متاح", () =>
             {
                 if (!caps.BlurSupported) return "unavailable on this machine: " + caps.BlurNote;
                 int result = Blur.Apply(host.Bar.Handle, true, Color.FromArgb(60, 16, 16, 20));
@@ -249,13 +249,30 @@ namespace TaskEdit.Diagnostics
                 return "SetWindowCompositionAttribute returned " + result;
             });
 
-            Check(report, "the live readings report a value or say unavailable", () =>
+            Check(report, "الحركة بتغيّر الصورة أثناء التشغيل", () =>
+            {
+                var layout = host.Bar.Layout;
+                if (layout == null || !layout.CentreVisible) throw new Exception("ما فيش قسم أوسط للقياس");
+                var rect = layout.Centre;
+                host.Bar.PlayEntranceAnimation();
+                Application.DoEvents();
+                Thread.Sleep(40);
+                double early = Brightness(Capture(rect));
+                Thread.Sleep(320);
+                Application.DoEvents();
+                double settled = Brightness(Capture(rect));
+                if (Math.Abs(settled - early) < 3.0)
+                    throw new Exception("الصورة ما اتغيرتش (" + early.ToString("0.0") + " مقابل " + settled.ToString("0.0") + ")");
+                return "سطوع " + early.ToString("0.0") + " في أول الحركة و" + settled.ToString("0.0") + " بعد ما تستقر";
+            });
+
+            Check(report, "القراءات المباشرة بترجع قيمة أو بتقول غير متاح", () =>
             {
                 var state = SystemIndicators.Read();
                 return state.Describe();
             });
 
-            Check(report, "the pointer hit test matches the drawn buttons", () =>
+            Check(report, "اختبار مكان المؤشر مطابق للأزرار المرسومة", () =>
             {
                 var layout = host.Bar.Layout;
                 if (layout == null || layout.Items.Count == 0) throw new Exception("no buttons laid out");
@@ -318,12 +335,12 @@ namespace TaskEdit.Diagnostics
         private static string Finish(SelfTestReport report, string note)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("Task Edit self-test");
-            sb.AppendLine("when: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-            sb.AppendLine("version: " + typeof(SelfTest).Assembly.GetName().Version);
-            sb.AppendLine("os: " + Environment.OSVersion.VersionString);
-            sb.AppendLine("settings: " + SettingsStore.DefaultPath());
-            sb.AppendLine("log: " + Log.FilePath);
+            sb.AppendLine("الاختبار الذاتي — Task Edit");
+            sb.AppendLine("الوقت: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("الإصدار: " + typeof(SelfTest).Assembly.GetName().Version);
+            sb.AppendLine("نظام التشغيل: " + Environment.OSVersion.VersionString);
+            sb.AppendLine("الإعدادات: " + SettingsStore.DefaultPath());
+            sb.AppendLine("السجلات: " + Log.FilePath);
             sb.AppendLine("------------------------------------------------------------");
             int passed = 0, failed = 0, skipped = 0;
             foreach (var o in report.Outcomes)
@@ -334,14 +351,14 @@ namespace TaskEdit.Diagnostics
                 else failed++;
             }
             sb.AppendLine("------------------------------------------------------------");
-            sb.AppendLine(passed + " passed, " + failed + " failed, " + skipped + " skipped");
+            sb.AppendLine(passed + " ناجح، " + failed + " فاشل، " + skipped + " متجاوز");
             if (note != null) sb.AppendLine(note);
             sb.AppendLine();
-            sb.AppendLine("Not measurable from inside the app:");
-            sb.AppendLine("- whether the bar looks right to your eye (spacing, which icon reads well)");
-            sb.AppendLine("- whether Windows itself moves the bar after a lock screen, a resolution change or a monitor plug");
-            sb.AppendLine("- whether the Start menu and the search box land where you expect when the taskbar is hidden");
-            sb.AppendLine("- how it behaves on a second monitor that is not connected right now");
+            sb.AppendLine("أشياء لا يمكن قياسها من داخل البرنامج:");
+            sb.AppendLine("- هل شكل الشريط مناسب لعينك (المسافات، وضوح الأيقونات)");
+            sb.AppendLine("- هل ويندوز بيحرّك الشريط بعد قفل الشاشة أو تغيير الدقة أو توصيل شاشة");
+            sb.AppendLine("- هل قائمة ابدأ ومربع البحث بيظهروا في المكان المتوقع وشريط ويندوز مخفي");
+            sb.AppendLine("- سلوكه على شاشة تانية غير موصولة الآن");
 
             string text = sb.ToString();
             string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TaskEdit", "self-test.txt");

@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- version.json is the only place the version is written -->
+    <VersionFileText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)version.json'))</VersionFileText>
+    <AppVersion>$([System.Text.RegularExpressions.Regex]::Match($(VersionFileText), '"version"\s*:\s*"([^"]+)"').Groups[1].Value)</AppVersion>
+  </PropertyGroup>
+</Project>
