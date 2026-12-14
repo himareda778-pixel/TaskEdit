@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- The About tab now has a card for the release page: a button and the address
+  `https://github.com/himareda778-pixel/TaskEdit/releases`, so the release link can be found from inside
+  the program instead of being lost in a chat.
+
 ## 1.1.0
 
 - New layout mode "split": the centre section is centred on the screen, the right piece is sized to the

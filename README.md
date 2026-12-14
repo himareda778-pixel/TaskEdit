@@ -51,7 +51,8 @@ where the real icons are chosen.
 
 ## Who made it
 
-Task Edit, by Ibrahim Reda. The About tab in Settings shows the version and the folders it uses.
+Task Edit, by Ibrahim Reda. The About tab in Settings shows the version, the folders it uses, and a
+button that opens the release page: https://github.com/himareda778-pixel/TaskEdit/releases
 
 ## Where things live
 

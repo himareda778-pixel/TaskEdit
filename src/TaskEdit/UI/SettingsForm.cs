@@ -16,6 +16,9 @@ namespace TaskEdit.UI
     /// </summary>
     internal sealed class SettingsForm : Form
     {
+        /// <summary>The one place the release page is written down inside the program.</summary>
+        public const string ReleasesUrl = "https://github.com/himareda778-pixel/TaskEdit/releases";
+
         private readonly AppHost _host;
         private readonly TabControl _tabs = new TabControl();
         private readonly PictureBox _preview = new PictureBox();
@@ -398,6 +401,28 @@ namespace TaskEdit.UI
                 MaximumSize = new Size(640, 0),
                 Padding = new Padding(0, 0, 0, 12)
             });
+            var releases = new Button
+            {
+                Text = "صفحة الإصدارات والتحديثات",
+                AutoSize = true,
+                Padding = new Padding(12, 6, 12, 6)
+            };
+            releases.Click += delegate
+            {
+                var result = ShellActions.OpenUri(ReleasesUrl);
+                SettingLedger.Record("Releases", "ShellExecute on the releases page", result.Ok, result.Note);
+            };
+            flow.Controls.Add(releases);
+            var releasesText = new LinkLabel
+            {
+                Text = ReleasesUrl,
+                AutoSize = true,
+                ForeColor = Color.SteelBlue,
+                Padding = new Padding(0, 4, 0, 12)
+            };
+            releasesText.LinkClicked += delegate { ShellActions.OpenUri(ReleasesUrl); };
+            flow.Controls.Add(releasesText);
+
             flow.Controls.Add(new Label { Text = "الإعدادات: " + _host.SettingsPath, AutoSize = true, ForeColor = Color.DimGray });
             flow.Controls.Add(new Label { Text = "السجلات: " + Log.Directory, AutoSize = true, ForeColor = Color.DimGray });
             page.Controls.Add(flow);
