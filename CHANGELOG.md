@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.2
+
+- Hiding the Windows taskbar now checks the real state on every apply instead of trusting the flag. After
+  the first hide, a full-screen app starting or stopping, a screen layout change, a scaling change or an
+  Explorer restart all used to be ignored, so the taskbar could stay visible next to the bar.
+- The settings rows are laid out with three columns (name, slider, value) and the range explanation on a
+  second line, so nothing is cut off or pushed into a horizontal scrollbar at the minimum window size. The
+  preview and the rows follow the window width on resize, and the rows are never rebuilt to do it.
+
 ## 1.1.1
 
 - The About tab now has a card for the release page: a button and the address

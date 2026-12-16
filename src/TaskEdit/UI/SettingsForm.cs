@@ -48,6 +48,8 @@ namespace TaskEdit.UI
             _tabs.TabPages.Add(BuildAboutPage());
             Controls.Add(_tabs);
 
+            Resize += delegate { LayoutRows(); };
+            LayoutRows();
             _statusTimer.Interval = 1000;
             _statusTimer.Tick += delegate { if (_tabs.SelectedIndex == 3) RefreshStatus(); };
             _statusTimer.Start();
@@ -62,7 +64,7 @@ namespace TaskEdit.UI
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var flow = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(8) };
 
-            _preview.Width = 700;
+            _preview.Width = 640;
             _preview.Height = 96;
             _preview.SizeMode = PictureBoxSizeMode.Zoom;
             _preview.BorderStyle = BorderStyle.FixedSingle;
@@ -136,7 +138,7 @@ namespace TaskEdit.UI
             };
             colorRow.Controls.Add(colorBox);
             colorRow.Controls.Add(swatch);
-            colorRow.Controls.Add(new Label { Text = "  (اكتب اللون بصيغة هيكس، مثال #15171E)", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 6, 0, 0) });
+            colorRow.Controls.Add(new Label { Text = "(مثال #15171E)", AutoSize = true, MaximumSize = new Size(150, 0), ForeColor = Color.DimGray, Padding = new Padding(0, 6, 0, 0) });
             flow.Controls.Add(colorRow);
 
             flow.Controls.Add(Check("تمويه خلف الشريط", string.Equals(look.Effect, "Blur", StringComparison.OrdinalIgnoreCase),
@@ -168,7 +170,7 @@ namespace TaskEdit.UI
 
             var modeRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
             modeRow.Controls.Add(new Label { Text = "شكل الشريط", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
-            var mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 320 };
+            var mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
             mode.Items.Add("شريط واحد: قسم في النص وقسم على اليمين");
             mode.Items.Add("قسمان بفاصل: النص في وسط الشاشة، واليمين على قد الساعة");
             mode.SelectedIndex = string.Equals(look.LayoutMode, "split", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -195,7 +197,7 @@ namespace TaskEdit.UI
 
             var orderRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
             orderRow.Controls.Add(new Label { Text = "الترتيب", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
-            var orderBox = new TextBox { Text = look.Order, Width = 320 };
+            var orderBox = new TextBox { Text = look.Order, Width = 280 };
             orderBox.TextChanged += delegate
             {
                 if (_building) return;
@@ -203,7 +205,6 @@ namespace TaskEdit.UI
                 _host.SettingsChanged("element order changed");
             };
             orderRow.Controls.Add(orderBox);
-            orderRow.Controls.Add(new Label { Text = "  مثال: start,search,pinned,running", AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 6, 0, 0) });
             flow.Controls.Add(orderRow);
 
             var alignRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
@@ -229,7 +230,7 @@ namespace TaskEdit.UI
             flow.Controls.Add(new Label
             {
                 AutoSize = true,
-                MaximumSize = new Size(660, 0),
+                MaximumSize = new Size(520, 0),
                 ForeColor = Color.DimGray,
                 Text = "ويندوز لا يسمح لأي برنامج أن ينقل أيقونات التراي الخاصة بالبرامج الأخرى إلى نافذته، فهي ملك مستكشف الملفات. " +
                        "لذلك يعرض القسم الأيمن قراءات مباشرة للشبكة والصوت، وزر إعدادات التراي يفتح صفحة ويندوز التي تُختار منها تلك الأيقونات."
@@ -266,7 +267,7 @@ namespace TaskEdit.UI
 
             var monitorRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
             monitorRow.Controls.Add(new Label { Text = "الشاشة", AutoSize = true, Width = 150, Padding = new Padding(0, 6, 0, 0) });
-            var monitor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 320 };
+            var monitor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
             for (int i = 0; i < Screen.AllScreens.Length; i++)
             {
                 var s = Screen.AllScreens[i];
@@ -285,7 +286,7 @@ namespace TaskEdit.UI
 
             flow.Controls.Add(Section("ملفات الإعدادات"));
             var profileRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-            var profile = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+            var profile = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
             foreach (var key in _host.Settings.Profiles.Keys) profile.Items.Add(key);
             profile.SelectedItem = _host.Settings.ActiveProfile;
             profile.SelectedIndexChanged += delegate
@@ -390,7 +391,7 @@ namespace TaskEdit.UI
                 Text = "شريط مهام بديل لويندوز 10: قسم في وسط الشاشة فيه زر ويندوز والبحث والتطبيقات المثبتة والمفتوحة، " +
                        "وقسم على اليمين فيه الشبكة والصوت والإشعارات والساعة.",
                 AutoSize = true,
-                MaximumSize = new Size(640, 0),
+                MaximumSize = new Size(560, 0),
                 Padding = new Padding(0, 12, 0, 12)
             });
             flow.Controls.Add(new Label
@@ -398,7 +399,7 @@ namespace TaskEdit.UI
                 Text = "كل إعداد في البرنامج مربوط بنداء حقيقي من ويندوز، والنتيجة تُقرأ وتُعرض في تبويب الحالة. " +
                        "الاختبار الذاتي يقيس البرنامج وهو شغّال ويكتب تقريرًا.",
                 AutoSize = true,
-                MaximumSize = new Size(640, 0),
+                MaximumSize = new Size(560, 0),
                 Padding = new Padding(0, 0, 0, 12)
             });
             var releases = new Button
@@ -478,6 +479,25 @@ namespace TaskEdit.UI
             _statusBox.Text = report.Text + Environment.NewLine + "---------------- recent API results ----------------" + Environment.NewLine + SettingLedger.Report(60);
         }
 
+        /// <summary>Gives every row and the preview the current window width, without rebuilding anything.</summary>
+        private void LayoutRows()
+        {
+            try
+            {
+                int width = Math.Max(400, _tabs.ClientSize.Width - 48);
+                _preview.Width = Math.Max(300, width - 8);
+                foreach (TabPage page in _tabs.TabPages)
+                    foreach (Control scroll in page.Controls)
+                        foreach (Control container in scroll.Controls)
+                            foreach (Control child in container.Controls)
+                                if (child is TableLayoutPanel) child.Width = width;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("could not resize the settings rows", ex);
+            }
+        }
+
         private void UpdatePreview()
         {
             try
@@ -511,11 +531,29 @@ namespace TaskEdit.UI
 
         // ---------------- small builders ----------------
 
+        /// <summary>
+        /// One setting row: the name, the slider and the applied value on one line, and the measured range
+        /// with its reason on a second line that spans the row. Widths are absolute for the two labels and
+        /// flexible for the slider, so the row fits any window width instead of running off the side.
+        /// </summary>
         private Control Slider(string label, Range range, int value, Action<int> setter, string unit)
         {
-            var row = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-            var name = new Label { Text = label, AutoSize = false, Width = 210, Padding = new Padding(0, 8, 0, 0) };
-            var valueLabel = new Label { Text = value + " " + unit, AutoSize = false, Width = 90, Padding = new Padding(0, 8, 0, 0) };
+            var row = new TableLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 3,
+                RowCount = 2,
+                Margin = new Padding(0, 2, 0, 4),
+                MinimumSize = new Size(400, 0)
+            };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84));
+            row.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            row.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            var name = new Label { Text = label, AutoSize = false, Dock = DockStyle.Fill, Height = 30, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0) };
             var track = new TrackBar
             {
                 Minimum = range.Min,
@@ -524,10 +562,20 @@ namespace TaskEdit.UI
                 TickFrequency = Math.Max(1, (range.Max - range.Min) / 10),
                 LargeChange = Math.Max(1, (range.Max - range.Min) / 20),
                 SmallChange = 1,
-                Width = 300,
-                Height = 40
+                Dock = DockStyle.Fill,
+                MinimumSize = new Size(120, 30),
+                Height = 34,
+                Margin = new Padding(4, 0, 4, 0)
             };
-            var why = new Label { Text = range.Min + "-" + range.Max + ": " + range.Why, AutoSize = true, ForeColor = Color.DimGray, Padding = new Padding(0, 12, 0, 0) };
+            var valueLabel = new Label { Text = value + " " + unit, AutoSize = false, Dock = DockStyle.Fill, Height = 30, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0) };
+            var why = new Label
+            {
+                Text = range.Min + "-" + range.Max + ": " + range.Why,
+                AutoSize = true,
+                ForeColor = Color.DimGray,
+                Margin = new Padding(0, 0, 0, 4)
+            };
+
             track.ValueChanged += delegate
             {
                 if (_building) return;
@@ -536,12 +584,15 @@ namespace TaskEdit.UI
                 UpdatePreview();
                 RefreshStatus();
             };
-            row.Controls.Add(name);
-            row.Controls.Add(track);
-            row.Controls.Add(valueLabel);
-            row.Controls.Add(why);
+
+            row.Controls.Add(name, 0, 0);
+            row.Controls.Add(track, 1, 0);
+            row.Controls.Add(valueLabel, 2, 0);
+            row.Controls.Add(why, 0, 1);
+            row.SetColumnSpan(why, 3);
             return row;
         }
+
 
         private Control Check(string label, bool value, Action<bool> setter, bool enabled = true, string note = null)
         {

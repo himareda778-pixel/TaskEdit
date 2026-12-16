@@ -280,6 +280,9 @@ namespace TaskEdit.UI
 
         private void ApplyTaskbarVisibility()
         {
+            // read the real state instead of trusting the flag: Explorer restarts, a display change or a
+            // second monitor can put the taskbar back, and every apply must notice that
+            bool reallyHidden = !RealTaskbar.IsVisible();
             if (_applied.HideWindowsTaskbar)
             {
                 if (!_appBar.IsRegistered)
@@ -287,7 +290,7 @@ namespace TaskEdit.UI
                     SettingLedger.Fail("HideWindowsTaskbar", "ShowWindow(Shell_TrayWnd)", "not hiding the taskbar: the bar is not registered with the shell yet");
                     return;
                 }
-                if (_taskbarHidden) return;
+                if (_taskbarHidden && reallyHidden) return;
                 bool autoHideWasOn = AppBarRegistration.IsAutoHideOn();
                 var autoHide = RealTaskbar.SetAutoHide(true);
                 if (!autoHideWasOn) SystemStateGuard.NoteAutoHideChanged(true, false);
@@ -297,7 +300,7 @@ namespace TaskEdit.UI
                 SettingLedger.Record("HideWindowsTaskbar", "ABM_SETSTATE auto-hide + ShowWindow(Shell_TrayWnd, SW_HIDE), read back with IsWindowVisible",
                     hide.Ok, hide.Note + " | " + autoHide.Note);
             }
-            else if (_taskbarHidden)
+            else if (_taskbarHidden || reallyHidden)
             {
                 var show = RealTaskbar.SetVisible(true);
                 var autoHide = RealTaskbar.SetAutoHide(false);
@@ -485,14 +488,15 @@ namespace TaskEdit.UI
 
         private void OpenStartMenu()
         {
-            if (_taskbarHidden)
+            bool hidden = !RealTaskbar.IsVisible();
+            if (hidden)
             {
                 var shown = RealTaskbar.SetVisible(true);
                 Log.Info("taskbar shown for a moment so the Start menu has its anchor: " + shown.Note);
             }
             var pressed = ShellActions.PressWin();
             SettingLedger.Record("Start", "SendInput(VK_LWIN)", pressed.Ok, pressed.Note);
-            if (_taskbarHidden)
+            if (hidden)
             {
                 _startMenuWasOpen = false;
                 _startMenuTicks = 0;
@@ -502,7 +506,8 @@ namespace TaskEdit.UI
 
         private void OpenSearch()
         {
-            if (_taskbarHidden)
+            bool hidden = !RealTaskbar.IsVisible();
+            if (hidden)
             {
                 RealTaskbar.SetVisible(true);
                 _startMenuWasOpen = false;
